@@ -32,6 +32,9 @@ Walk `docs/protocol.md` section 9, in order, and screenshot each:
   main page. An inline sidebar must stay hidden even above 767 points.
 - The header: title and line in the bar, not over the back button when long;
   page buttons drawn as toolbar buttons.
+- Open a popover from a trailing item, change the label, dismiss it and
+  reopen. Check that it stays under the button. A browser popover with a
+  native destination should open only once.
 - The title's switcher, if any: opens at once; choosing an item does not add
   a back button.
 - Held links: a link that says how it opens previews its page when pressed
@@ -50,6 +53,9 @@ Walk `docs/protocol.md` section 9, in order, and screenshot each:
     folds, and the main pane keeps its title; widen and they come back;
   - scroll the main pane up and down: no column moves;
   - fold the sidebar: the page's title clears the window's buttons;
+  - close the inspector, switch appearance and reopen it. In both directions
+    check the strip behind the toolbar buttons against the pane below it.
+    WebKit's under-page colour can stay fixed while the body changes.
   - a message on `shellBus` from the sidebar arrives in the main pane.
 
 The simulator's appearance setting changes what the bar draws: a page that

@@ -166,13 +166,16 @@ public struct ShellHeaderItem: Codable, Equatable, Identifiable {
     /// The item stands in a wide window's toolbar and nowhere else
     /// (`data-shell-toolbar="only"`): a phone's bar leaves it out.
     public var wideOnly: Bool?
+    /// The control declares a native popover. The page still owns its URL.
+    public var opensPopover: Bool?
 
-    public init(id: String, label: String, icon: String? = nil, href: String? = nil, wideOnly: Bool? = nil) {
+    public init(id: String, label: String, icon: String? = nil, href: String? = nil, wideOnly: Bool? = nil, opensPopover: Bool? = nil) {
         self.id = id
         self.label = label
         self.icon = icon
         self.href = href
         self.wideOnly = wideOnly
+        self.opensPopover = opensPopover
     }
 }
 

@@ -546,9 +546,14 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
 
     /// The popover this screen's bar's title opened, drawn under the title.
     @Published public internal(set) var titlePopover: ShellScreen?
+    /// Kept on the presenting screen so its native button owns the popover
+    /// even when the page updates the button's label.
+    @Published var itemPopover: (id: String, screen: ShellScreen)?
 
     /// Whether the last link the page followed was the bar's title's.
     public internal(set) var navigatedFromTitle = false
+    /// A native item only owns the navigation fired by its click.
+    private(set) var navigatedFromItem: String?
 
     /// The page asked for a new window (`target="_blank"`, `window.open`):
     /// it opens as a pushed screen, through the stack's one resolver, so
@@ -915,7 +920,12 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
             let under = (dict["under"] as? String).flatMap {
                 URL(string: $0, relativeTo: origin)?.absoluteURL
             }
-            navigatedFromTitle = (dict["anchor"] as? String) == "title"
+            let anchor = dict["anchor"] as? String
+            navigatedFromTitle = anchor == "title"
+            navigatedFromItem = state?.header?.trailing.first {
+                $0.opensPopover == true && anchor == "item:" + $0.id
+            }?.id
+            defer { navigatedFromItem = nil }
             onEvent?(self, .navigate(url, present, under))
             return
         }
@@ -1025,9 +1035,7 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
         // DOM edits can repeat the same declarations with every word.
         // Keep delivering reports and acknowledging documents below.
         if self.state != state { self.state = state }
-        // A pane is painted behind with its own page's colour, as WebKit
-        // reads it from the page: a column resized faster than the page
-        // redraws shows that, not the window's or the main page's.
+        // Keep WebKit's sample as a fallback for panes that report no colour.
         if pane != nil {
             let background = Color(webView.underPageBackgroundColor)
             if pageBackground != background { pageBackground = background }

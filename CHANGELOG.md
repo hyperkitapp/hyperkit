@@ -14,6 +14,10 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## 0.38
 
+- **0.38.17** A toolbar item can open a popover anchored to its button,
+  with a chevron on text buttons. Mac titles have more room beside the
+  sidebar, and a reopened inspector keeps the page's current background.
+
 - **0.38.16** Dictation's page module has `settle()`, for a form to call
   before it sends: the last words said are still being turned into text when
   Send is pressed, and the message went without them. It waits, for at most

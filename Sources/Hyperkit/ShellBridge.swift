@@ -168,6 +168,7 @@ public enum ShellBridge {
               label: a.getAttribute("data-shell-label") || a.getAttribute("aria-label") || (a.textContent || "").trim(),
               icon: a.getAttribute("data-shell-icon"),
               href: a.getAttribute("href"),
+              opensPopover: a.getAttribute("data-shell") === "popover" ? true : null,
               wideOnly: a.getAttribute("data-shell-toolbar") === "only" ? true : null
             };
           }
@@ -543,9 +544,14 @@ public enum ShellBridge {
       // handler below, so a link to a file opens it rather than a screen.
     __LOOK__
 
-      // Set while the bar's title clicks its link, so a popover it opens
-      // can stand under the title.
-      var fromTitle = false;
+      // Only the synchronous click from the native bar has an anchor.
+      // An ordinary click on the same page control keeps its usual form.
+      var barAnchor = null;
+      function clickFromBar(element, anchor) {
+        var previous = barAnchor;
+        barAnchor = anchor;
+        try { element.click(); } finally { barAnchor = previous; }
+      }
 
       // A press on something marked data-shell-feedback is felt: the
       // system's tap, light unless it says "medium" or "heavy".
@@ -571,7 +577,7 @@ public enum ShellBridge {
           href: new URL(b.getAttribute("data-shell-href"), location.href).href,
           present: how,
           under: null,
-          anchor: null
+          anchor: barAnchor
         });
       }, true);
 
@@ -615,7 +621,7 @@ public enum ShellBridge {
           href: a.href || null,
           present: present,
           under: a.getAttribute("data-shell-under") || null,
-          anchor: fromTitle ? "title" : null
+          anchor: barAnchor
         });
       }, true);
 
@@ -651,7 +657,7 @@ public enum ShellBridge {
       window.__lvShellItem = function(id) {
         var h = document.querySelector('[data-shell-chrome="header"]');
         var a = (h && h.querySelector('[data-shell-item="' + id + '"]')) || document.querySelector('[data-shell-item="' + id + '"]');
-        if (a) { a.click(); }
+        if (a) { clickFromBar(a, "item:" + id); }
       };
 
       // The bar's title tapped: click the title's own link.
@@ -659,10 +665,7 @@ public enum ShellBridge {
         var h = document.querySelector('[data-shell-chrome="header"]');
         var t = h && ownMark(h, "[data-shell-title]");
         var a = t && (t.closest("a[href]") || t.querySelector("a[href]"));
-        if (a) {
-          fromTitle = true;
-          try { a.click(); } finally { fromTitle = false; }
-        }
+        if (a) { clickFromBar(a, "title"); }
       };
 
       // An item chosen from the title's menu: click the menu's own link

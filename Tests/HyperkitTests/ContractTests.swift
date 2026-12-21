@@ -2974,6 +2974,71 @@ final class WarmPresentationTests: XCTestCase {
 /// a phone too, sized to its page; every other popover keeps today's form.
 @MainActor
 final class TitlePopoverTests: XCTestCase {
+    func testToolbarItemOwnsOnlyItsNativePopoverAndReleasesItOnDismissal() async throws {
+        let model = ShellStackModel(origin: URL(string: "https://x.test")!)
+        let screen = model.root
+        screen.receive(["kind": "state", "url": "https://x.test/", "values": [:], "tabs": [],
+                        "header": ["items": [["id": "sort", "label": "Newest", "opensPopover": true]]]])
+        for id in ["sort", "missing"] {
+            screen.receive(["kind": "navigate", "href": "https://x.test/sort",
+                            "present": "popover", "anchor": "item:" + id])
+            XCTAssertNotNil(model.popover)
+            XCTAssertNil(model.popoverTitle)
+            if id == "sort" {
+                XCTAssertTrue(model.popoverItemOwner === screen)
+                XCTAssertEqual(screen.itemPopover?.id, "sort")
+                XCTAssertTrue(screen.itemPopover?.screen === model.popover)
+            } else {
+                XCTAssertNil(screen.itemPopover)
+                XCTAssertNil(model.popoverItemOwner)
+            }
+            model.popover = nil
+            XCTAssertNil(screen.itemPopover)
+            XCTAssertNil(model.popoverItemOwner)
+        }
+    }
+
+    func testItemPopoverSurvivesRenamingButClosesWhenItsButtonGoesAway() {
+        let model = ShellStackModel(origin: URL(string: "https://x.test")!)
+        let screen = model.root
+        func report(_ label: String?) {
+            let items: [[String: Any]] = label.map { [["id": "sort", "label": $0, "opensPopover": true]] } ?? []
+            screen.receive(["kind": "state", "url": "https://x.test/", "values": [:],
+                            "tabs": [], "header": ["items": items]])
+        }
+        report("Newest")
+        screen.receive(["kind": "navigate", "href": "https://x.test/sort",
+                        "present": "popover", "anchor": "item:sort"])
+        XCTAssertNil(screen.navigatedFromItem, "a later preview has no anchor")
+        let menu = model.popover
+        XCTAssertNotNil(menu)
+        report("Oldest")
+        XCTAssertTrue(screen.itemPopover?.screen === menu)
+        report(nil)
+        XCTAssertNil(screen.itemPopover)
+        XCTAssertNil(model.popover)
+    }
+
+    func testOnlyNativeBarClicksAnchorButtonsAndLinks() async throws {
+        let screen = ShellScreen(origin: URL(string: "https://x.test")!)
+        var anchors: [String?] = []
+        screen.onEvent = { s, e in if case .navigate = e { anchors.append(s.navigatedFromItem) } }
+        screen.webView.loadHTMLString("""
+        <!doctype html><header data-shell-chrome="header">
+        <button id="b" data-shell-item="sort" popovertarget="sort" data-shell="popover"
+            data-shell-href="/sort" data-shell-label="Newest"></button>
+        <a data-shell-item="filter" href="/filter" data-shell="popover">Filter</a></header>
+        <div popover id="sort"></div>
+        """, baseURL: URL(string: "https://x.test/all")!)
+        for _ in 0..<200 where screen.state == nil { try await Task.sleep(for: .milliseconds(25)) }
+        XCTAssertEqual(screen.state?.header?.trailing.first?.label, "Newest")
+        screen.activate(item: "sort")
+        screen.activate(item: "filter")
+        _ = try await screen.webView.evaluateJavaScript("document.getElementById('b').click(); 1")
+        for _ in 0..<100 where anchors.count < 3 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(anchors, ["sort", "filter", nil])
+    }
+
     func testAPopoverFromTheTitleIsAnchoredToItAndOthersAreNot() async throws {
         let model = ShellStackModel(origin: URL(string: "https://x.test")!)
         model.root.receive(["kind": "state", "url": "https://x.test/agents/1", "values": [:], "tabs": hubTabs, "header": NSNull()])
@@ -3010,6 +3075,7 @@ final class TitlePopoverTests: XCTestCase {
 
     func testThePopoverIsItsPagesHeightUpToMostOfTheWindow() {
         let window = CGSize(width: 402, height: 874)
+        XCTAssertEqual(TitlePopover.size(content: nil, container: window).height, 120)
         XCTAssertEqual(TitlePopover.size(content: 300, container: window), CGSize(width: 360, height: 300))
         XCTAssertEqual(TitlePopover.size(content: 4000, container: window).height, 874 * 0.6, accuracy: 0.5)
         XCTAssertEqual(TitlePopover.size(content: 20, container: window).height, 120)
@@ -3158,6 +3224,25 @@ final class LandingTests: XCTestCase {
 /// the system background.
 @MainActor
 final class LaunchColorTests: XCTestCase {
+    #if os(macOS)
+    func testInspectorFollowsItsPageWhenWebKitKeepsTheOtherAppearance() throws {
+        let pane = ShellScreen()
+        pane.pane = "inspector"
+        defer { pane.stop() }
+
+        // A folded inspector can report a new appearance while WebKit's
+        // under-page colour still belongs to the last one.
+        for (old, current) in [(NSColor.white, "rgb(18, 22, 27)"), (.black, "rgb(245, 246, 247)")] {
+            pane.webView.underPageBackgroundColor = old
+            pane.receive(["kind": "state", "url": "https://x.test/details",
+                          "values": ["themeColor": current], "tabs": []])
+            XCTAssertEqual(pane.canvasColor(fallback: .red), try XCTUnwrap(Color.cssHex(current)))
+        }
+        pane.receive(["kind": "state", "url": "https://x.test/details", "values": [:], "tabs": []])
+        XCTAssertEqual(pane.canvasColor(fallback: .red), try XCTUnwrap(pane.pageBackground))
+    }
+    #endif
+
     func testTheBridgeReportsEveryThemeColorWithItsMedia() async throws {
         let s = try await bridgeState("""
         <meta name="theme-color" content="#f5f0e3" media="(prefers-color-scheme: light)">
@@ -3195,6 +3280,16 @@ final class LaunchColorTests: XCTestCase {
 
 /// A phone's title stays between the bar's buttons.
 final class TitleWidthTests: XCTestCase {
+    #if os(macOS)
+    @MainActor
+    func testMacTitleInsetLeavesBackButtonsAndSheetsAlone() {
+        let model = ShellStackModel(origin: URL(string: "https://x.test")!)
+        XCTAssertEqual(ScreenChrome(screen: model.root, model: model, pushed: false).titleInset, 8)
+        XCTAssertEqual(ScreenChrome(screen: model.root, model: model, pushed: true).titleInset, 0)
+        XCTAssertEqual(ScreenChrome(screen: model.root, model: model, pushed: false, presented: true).titleInset, 0)
+    }
+    #endif
+
     func testACompactTitleLeavesRoomForAButtonEitherSide() {
         XCTAssertEqual(ScreenChrome.compactTitleWidth(402), 202)
         XCTAssertEqual(ScreenChrome.compactTitleWidth(200), 120)

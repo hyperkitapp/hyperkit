@@ -196,7 +196,7 @@ Three places can say it. The first that speaks wins.
 |---|---|
 | `push` | pushes a new screen onto the tab's stack |
 | `sheet` | opens a sheet with a stack of its own |
-| `popover` | opens a popover over the screen. On a phone it is drawn as a sheet, except one the bar's title opened (below). |
+| `popover` | opens a popover over the screen. On a phone it is drawn as a sheet except for a popover opened by the bar's title or a trailing item (below). |
 | `window` | a page that stands for something of its own (a permalink, a log to watch): a window of its own where the app opens windows (a Mac, `configuration.openWindow`), a sheet anywhere else. The window opens as that page alone (below, "A window for one page"). |
 | `dismiss` | closes whatever is on top (a popover, a sheet, or the pushed screen). With nothing to close, the link loads as a plain link. |
 | `external` | hands the URL to the system (Safari, another app) |
@@ -532,7 +532,9 @@ web view takes it as it is.
 
 ### The page's header
 
-The app draws the bar. The page says what goes in it.
+The app draws the bar. The page says what goes in it. On a Mac the leading
+root title, mark and subtitle share an inset beside the sidebar divider.
+Pushed titles and sheets keep their existing spacing.
 
 | Declaration | Says |
 |---|---|
@@ -566,6 +568,25 @@ it stands at the bar's trailing edge. When the page puts an item of its own in
 the bar (Share, Save), the ✕ moves to the leading edge and the item keeps the
 trailing one, so the way out is never beside the action. A build of 0.12.4 or
 earlier drew the ✕ beside the item.
+
+### Popovers from toolbar items
+
+From 0.38.17, a trailing toolbar item with `data-shell="popover"` opens
+at the item that was tapped. A text item shows its label with a chevron. The control
+may be a link or a button with a browser popover and a native page.
+
+```html
+<header data-shell-chrome="header">
+  <button data-shell-item="sort" data-shell-label="Newest" popovertarget="order"
+          data-shell="popover" data-shell-href="/sort">Newest</button>
+</header>
+<div id="order" popover>…</div>
+```
+
+Keep the same item ID when the label changes. Removing the item closes
+its popover. The popover starts compact and uses the same size limits
+as the title's. A click in the page, or an app built
+before this feature, keeps the ordinary screen presentation.
 
 ### Where the title leads
 
@@ -796,11 +817,12 @@ indicator, and after 6 s a line saying it is still loading. Nothing to
 declare; it goes the moment the page draws or fails (and a failure shows the
 offline card as before).
 
-**What stands behind a pane.** Each pane is painted behind with its own page's
-background, as WebKit reads it from the page, so a column resized faster than
-its page redraws shows the page's colour at its edge. Nothing to declare: give
-the pane's page a background of its own (a sidebar meant to show the platform's
-material keeps a transparent one, and its column is painted with nothing).
+**What stands behind a pane.** The pane's own page background fills the area
+under the toolbar and any edge exposed during a resize. The page's reported
+colour wins, with WebKit's sample as a fallback. Older apps can keep a stale
+sample when a closed inspector reopens after an appearance change. A sidebar
+with a transparent background still shows the platform's material. Nothing
+to declare. A browser keeps drawing the page's own columns and header.
 
 **Before the root has answered.** The app remembers the sidebar the last root
 of this server declared and opens split at launch, before the page says. A

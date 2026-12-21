@@ -107,18 +107,20 @@ public final class ShellStackModel: ObservableObject {
     }
     @Published public var popover: ShellScreen? {
         didSet {
-            if popover == nil {
-                popoverPending = nil
+            if popover == nil { popoverPending = nil }
+            if oldValue !== popover, let old = oldValue {
                 popoverTitle?.titlePopover = nil
                 popoverTitle = nil
+                popoverItemOwner?.itemPopover = nil
+                popoverItemOwner = nil
+                warmReturned(old)
             }
-            if oldValue !== popover, let old = oldValue { warmReturned(old) }
         }
     }
-    /// The screen whose bar's title opened the popover: the popover stands
-    /// under that title, a popover on a phone too, sized to its page. Nil
-    /// for any other popover, which keeps today's form (a sheet on a phone).
+    /// A bar popover stands under the title or the specific item that
+    /// presented it. With neither anchor it belongs to the whole screen.
     @Published public internal(set) var popoverTitle: ShellScreen?
+    @Published private(set) var popoverItemOwner: ShellScreen?
 
     // MARK: - Warm screens
 
@@ -377,11 +379,14 @@ public final class ShellStackModel: ObservableObject {
             s.load(url)
             return
         }
-        let fromTitle = present == .popover && s.navigatedFromTitle
         self.present(url, as: present, under: under)
-        if fromTitle, let shown = popover {
+        guard present == .popover, let shown = popover else { return }
+        if s.navigatedFromTitle {
             popoverTitle = s
             s.titlePopover = shown
+        } else if let id = s.navigatedFromItem {
+            popoverItemOwner = s
+            s.itemPopover = (id, shown)
         }
     }
 
@@ -2177,6 +2182,12 @@ public final class ShellStackModel: ObservableObject {
                    !account.label.isEmpty, account.label != self.accountLabel {
                     self.accountLabel = account.label
                 }
+                // A label can change while its menu is open. If the control
+                // itself goes away there is no longer an anchor for the menu.
+                if s === self.popoverItemOwner, let item = s.itemPopover,
+                   state.header?.trailing.contains(where: { $0.id == item.id && $0.opensPopover == true }) != true {
+                    self.popover = nil
+                }
                 // Sheet flows declare their own completion (design doc §3):
                 // a sheet stays up while its DOCUMENTS declare
                 // shell:present=sheet, and the first document that stops
@@ -2412,10 +2423,10 @@ public struct ShellStack: View {
             // shell does not reach it.
             .tint(model.accentColor)
         }
-        // A popover the bar's title opened stands under that title
-        // (ScreenChrome); this one is every other.
+        // ScreenChrome presents from a bar control. This one belongs to
+        // the whole screen.
         .popover(item: Binding(
-            get: { model.popoverTitle == nil ? model.popover : nil },
+            get: { model.popoverTitle == nil && model.popoverItemOwner == nil ? model.popover : nil },
             set: { model.popover = $0 }
         )) { screen in
             NavigationStack {
@@ -3021,6 +3032,10 @@ struct ScreenChrome: ViewModifier {
         }
     }
 
+    #if os(macOS)
+    var titleInset: CGFloat { titleLeads && !presented && !pushed ? 8 : 0 }
+    #endif
+
     private func titleLabel(chevron: Bool) -> some View {
         HStack(spacing: 7) {
             // The place's mark beside its name, as the page draws
@@ -3066,6 +3081,11 @@ struct ScreenChrome: ViewModifier {
                 }
             }
         }
+        #if os(macOS)
+        // The unframed title sits against the divider. A back button
+        // already separates a pushed title from that edge.
+        .padding(.leading, titleInset)
+        #endif
         .animation(.easeInOut(duration: 0.18), value: headingShown)
     }
 
@@ -3317,8 +3337,25 @@ struct ScreenChrome: ViewModifier {
                                     .help(item.label)
                             } else if let icon = item.icon {
                                 Label(item.label, systemImage: ShellIconMap.symbol(for: icon))
+                            } else if item.opensPopover == true {
+                                HStack(spacing: 4) {
+                                    Text(item.label).font(itemFont).lineLimit(1)
+                                        .frame(maxWidth: wideBar ? 180 : 92)
+                                    Image(systemName: "chevron.down")
+                                        .font(.caption2.weight(.semibold))
+                                        .accessibilityHidden(true)
+                                }
+                                .fixedSize()
                             } else {
                                 Text(item.label).font(itemFont)
+                            }
+                        }
+                        .popover(isPresented: Binding(
+                            get: { screen.itemPopover?.id == item.id },
+                            set: { if !$0, screen.itemPopover?.id == item.id { model.popover = nil } }
+                        ), arrowEdge: .bottom) {
+                            if let source = screen.itemPopover, source.id == item.id {
+                                TitlePopover(screen: source.screen, model: model)
                             }
                         }
                     }
@@ -3326,7 +3363,7 @@ struct ScreenChrome: ViewModifier {
     }
 }
 
-/// A popover under the bar's title: the page alone, no bar of its own,
+/// A popover under the bar's title or item: the page alone, no bar of its own,
 /// as wide as a sidebar and as tall as its page, up to most of the window.
 struct TitlePopover: View {
     @ObservedObject var screen: ShellScreen
@@ -3339,7 +3376,9 @@ struct TitlePopover: View {
     static func size(content: Double?, container: CGSize) -> CGSize {
         let width = min(360, max(container.width - 24, 240))
         let cap = max(container.height * 0.6, 200)
-        let height = min(max(CGFloat(content ?? Double(cap)), 120), cap)
+        // Before the first measurement a tall window would open a mostly
+        // empty panel. Leave room for the loading state and grow to the page.
+        let height = min(max(CGFloat(content ?? 120), 120), cap)
         return CGSize(width: width, height: height)
     }
 
@@ -3656,9 +3695,11 @@ public struct ShellScreenView: View {
     }
 }
 
-private extension ShellScreen {
+extension ShellScreen {
     func canvasColor(fallback: Color?) -> Color {
-        pageBackground ?? state?.themeColor.flatMap(Color.cssHex) ?? fallback ?? Color.platformBackground
+        // A folded inspector can keep WebKit's old under-page colour even
+        // after its document has reported the new appearance.
+        state?.themeColor.flatMap(Color.cssHex) ?? pageBackground ?? fallback ?? Color.platformBackground
     }
 }
 
