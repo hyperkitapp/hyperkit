@@ -31,6 +31,10 @@
 //                         //   element shown for a while after: say there where to get
 //                         //   the app, since a page cannot tell whether it opened.
 //   })
+//   d.settle()            // call first as the form sends: null when the engine has said
+//                         //   all it heard, else a promise that settles when it has (at
+//                         //   most 1.5 s), so the last words said are in the box. Submit
+//                         //   again once it does.
 //   d.sent()              // call as the form sends: listening goes on, into an empty box
 //   d.destroy()           // the page goes: listening goes on, for the next page
 //
@@ -382,10 +386,14 @@ export const dictate = ({
       else el.removeAttribute("data-hearing")
     }
   }
+  // When a voice, and the engine's words, were last heard: `settle()` reads
+  // them to tell whether the engine has caught up with what was said.
+  let lastVoiceAt = -Infinity, lastHeardAt = -Infinity
   const loud = raw => {
     // A voice is heard while loud readings keep coming; silence is their
     // stopping, whether quiet readings come instead or none at all.
     if (raw > 0.02) {
+      lastVoiceAt = performance.now()
       hearing(true)
       clearTimeout(hushTimer)
       hushTimer = setTimeout(() => hearing(false), 700)
@@ -515,6 +523,7 @@ export const dictate = ({
   const heard = (final, volatile) => {
     lastFinal = final
     lastVolatile = volatile
+    lastHeardAt = performance.now()
     let settled = final.slice(skipFinal)
     // Once the words sent from the guess have settled, they are part of
     // what was sent for good.
@@ -679,6 +688,29 @@ export const dictate = ({
     layer.replaceChildren()
   }
 
+  // The engine hears a moment after the person speaks: the last words are
+  // still being turned into text when a hand reaches for Send. A form that
+  // sends calls this first. It returns null when there is nothing to wait
+  // for (not listening, or the engine has said all it heard), and otherwise a
+  // promise that settles once the engine has caught up, or after `cap` ms.
+  // What is said after the call is the next message's.
+  const AFTER_VOICE = 900, QUIET = 400
+  const settle = (cap = 1500) => {
+    const ready = now =>
+      !session || mic.dataset.state !== "listening" ||
+      (now - lastHeardAt >= QUIET && (lastHeardAt >= lastVoiceAt || now - lastVoiceAt >= AFTER_VOICE))
+    if (ready(performance.now())) return null
+    const began = performance.now()
+    return new Promise(done => {
+      const look = () => {
+        const now = performance.now()
+        if (ready(now) || now - began >= cap) done()
+        else setTimeout(look, 50)
+      }
+      look()
+    })
+  }
+
   const press = () => {
     prime()
     if (session) {
@@ -778,6 +810,7 @@ export const dictate = ({
 
   return {
     sent,
+    settle,
     destroy() {
       // Going to another page: listening goes on. The page may keep what is
       // said until a page with a box takes the session.

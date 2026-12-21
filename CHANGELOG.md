@@ -14,6 +14,12 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## 0.38
 
+- **0.38.16** Dictation's page module has `settle()`, for a form to call
+  before it sends: the last words said are still being turned into text when
+  Send is pressed, and the message went without them. It waits, for at most
+  1.5 seconds, until the engine has caught up, and does not wait when it
+  already has.
+
 - **0.38.15** Pictures open in a large, centered Quick Look panel on the Mac.
   Resizing the panel still works while browsing a gallery.
 

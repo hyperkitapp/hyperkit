@@ -81,7 +81,13 @@ It ships in the Phoenix package (`elixir/`). Installed from GitHub (the
 a Phoenix app with `NODE_PATH` set to its `deps` (the default) imports it by
 that path; its stylesheet is beside it (`dictation.css`). `elixir/package.json`
 exports the short names (`hyperkit/dictation`) for an install at the package's
-root. The module names no app: what is an app's own
+root. A form that sends calls `settle()` first: the engine hears a moment
+after the person speaks, so the last words are still being turned into text
+when Send is pressed. It returns `null` when there is nothing to wait for and
+otherwise a promise that settles when the engine has caught up (at most 1.5
+seconds); submit again then, and call `sent()` as the form goes. An older
+module has no `settle`: a page that checks for it and sends at once keeps
+working. The module names no app: what is an app's own
 (where a draft is kept, a mark in a sidebar, its colours) comes in through
 options and hooks. Its stylesheet is what the UI needs to work plus a plain
 look; an app restyles it.
