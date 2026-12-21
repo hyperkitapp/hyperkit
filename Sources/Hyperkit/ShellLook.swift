@@ -9,7 +9,8 @@ import Foundation
 ///   the app's viewer when tapped, every such picture of the page in the
 ///   row. The viewer starts on the picture's own loaded bytes, read back
 ///   from WebKit's cache (`fetch(currentSrc, {cache: "force-cache"})`); its
-///   file is the largest candidate of its `srcset`, else its `src`.
+///   file is the largest candidate of its `srcset`, else its `src`, and
+///   that candidate's width goes with it, for the copy to stand in at.
 /// - A file: a link of the page's own origin whose response is a picture or
 ///   a PDF opens in the viewer too. Its type is learnt as the finger comes
 ///   down (a `HEAD`, or the first byte of a `GET` where `HEAD` is refused),
@@ -67,6 +68,19 @@ enum ShellLook {
         var src = best || img.getAttribute("src") || img.currentSrc;
         try { return new URL(src, document.baseURI).href; } catch (e) { return null; }
       }
+      // How many pixels wide that largest candidate is, when srcset says:
+      // its w, or the picture's own width times its x. Null otherwise.
+      function lookLargestWidth(img) {
+        var w = 0, x = 0;
+        (img.getAttribute("srcset") || "").split(",").forEach(function(part) {
+          var d = part.trim().split(/\\s+/)[1] || "", n = parseFloat(d);
+          if (isNaN(n) || n <= 0) { return; }
+          if (/w$/i.test(d)) { w = Math.max(w, n); } else if (/x$/i.test(d)) { x = Math.max(x, n); }
+        });
+        if (w) { return w; }
+        if (x && img.naturalWidth) { return Math.round(img.naturalWidth * x); }
+        return null;
+      }
       function lookRow() {
         return Array.prototype.filter.call(document.images, lookable);
       }
@@ -120,7 +134,8 @@ enum ShellLook {
         lookBytes(img).then(function(found) {
           lookBusy = false;
           post({ kind: "preview", files: files, frames: frames, at: at, picture: true,
-                 shown: shown, bytes: found && found.bytes, type: found && found.type });
+                 shown: shown, bytes: found && found.bytes, type: found && found.type,
+                 width: lookLargestWidth(img) });
         });
       }
       // A link that could stand for a file: of this origin, not a page the

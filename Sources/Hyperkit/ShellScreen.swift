@@ -1262,7 +1262,8 @@ extension ShellScreen: WKNavigationDelegate {
             bytes: (message["bytes"] as? String).flatMap { Data(base64Encoded: $0) },
             type: message["type"] as? String,
             url: (message["shown"] as? String).flatMap(URL.init(string:)),
-            picture: message["picture"] as? Bool ?? false)
+            picture: message["picture"] as? Bool ?? false,
+            width: (message["width"] as? NSNumber).map(\.doubleValue).flatMap { $0 > 0 ? $0 : nil })
     }
 
     /// Fetch a file of the app's own with the page's session and hand it to

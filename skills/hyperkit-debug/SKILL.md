@@ -133,6 +133,14 @@ is built.
   instead (a timed script that clicks with `evaluateJavaScript` and posts
   the panel's `willClose`) and log `NSApp.windows`; Quick Look's preview is
   drawn out of process, so `cacheDisplay` of the panel shows nothing of it.
+- Quick Look sizes a Mac panel to the first picture it shows, by its pixels
+  (not its DPI), once that has loaded, over any `setFrame` made as it
+  opened, and keeps that size when the item's file changes. A frame set on
+  open looks right for a moment and then shrinks to the stand-in. A locked
+  screen never loads the preview, so the panel keeps whatever frame it was
+  given. To see the size Quick Look will choose, call its controller's
+  `adjustedPanelFrame:ignoringCurrentFrame:` with `YES` in a throwaway
+  host.
 - To test looks under a bad link, serve solid-colour pictures (the page's
   at half brightness, the file at full) and read the middle pixel of a
   simulator screenshot: it says which picture is in view and whether its

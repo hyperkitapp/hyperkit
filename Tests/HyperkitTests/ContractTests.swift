@@ -3739,18 +3739,39 @@ final class ExtensionTests: XCTestCase {
     #endif
 
     #if os(macOS)
+    /// Quick Look sizes its panel to the picture it shows, by its pixels, and
+    /// again once it has loaded, over any frame set before. The page's
+    /// smaller copy stands in at the file's size (its srcset width), so the
+    /// panel opens at the size it keeps for the file. A frame set on the
+    /// panel (0.38.15) was undone by Quick Look as the copy loaded: a 480
+    /// wide copy left a panel 490 points wide around a large screenshot.
     @MainActor
-    func testPicturePanelUsesTheSourceDisplaysVisibleArea() {
-        for visible in [CGRect(x: 0, y: 42, width: 1280, height: 800),
-                        CGRect(x: -1920, y: -160, width: 1920, height: 1031),
-                        CGRect(x: 1440, y: 60, width: 980, height: 1700)] {
-            let frame = ShellPreview.pictureFrame(in: visible)
-            XCTAssertTrue(visible.contains(frame))
-            XCTAssertEqual(frame.midX, visible.midX)
-            XCTAssertEqual(frame.midY, visible.midY)
-            XCTAssertEqual(frame.width, visible.width * 0.85, accuracy: 1)
-            XCTAssertEqual(frame.height, visible.height * 0.85, accuracy: 1)
-        }
+    func testAPicturesStandInHasTheFilesSizeInQuickLook() throws {
+        let copy = CGSize(width: 480, height: 237)
+        XCTAssertEqual(ShellPreview.standInSize(copy, width: 1280, within: CGSize(width: 2560, height: 1410)),
+                       CGSize(width: 1280, height: 632))
+        // Quick Look shows nothing larger than the screen: no larger than that.
+        let tall = ShellPreview.standInSize(CGSize(width: 480, height: 2400), width: 1280,
+                                            within: CGSize(width: 1440, height: 875))
+        // A copy already taller than the screen fills it as the file will.
+        XCTAssertNil(tall)
+        let wide = try XCTUnwrap(ShellPreview.standInSize(CGSize(width: 960, height: 300), width: 4096,
+                                                          within: CGSize(width: 1440, height: 875)))
+        XCTAssertEqual(wide, CGSize(width: 1440, height: 450))
+        // No width, or the copy already as large: left as it is.
+        XCTAssertNil(ShellPreview.standInSize(copy, width: nil, within: nil))
+        XCTAssertNil(ShellPreview.standInSize(copy, width: 480, within: nil))
+
+        let message: [String: Any] = ["kind": "preview", "files": ["https://x.test/a.png"], "picture": true,
+                                      "shown": "https://x.test/a.png?w=480", "width": 1280]
+        XCTAssertEqual(ShellScreen.previewShown(message).width, 1280)
+        XCTAssertNil(ShellScreen.previewShown(["width": NSNull()]).width)
+        XCTAssertTrue(ShellLook.script.contains("width: lookLargestWidth(img)"))
+
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let preview = try String(contentsOf: root.appendingPathComponent("Sources/Hyperkit/ShellPreview.swift"), encoding: .utf8)
+        XCTAssertFalse(preview.contains("panel.setFrame("))
     }
     #endif
 

@@ -14,6 +14,12 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## 0.38
 
+- **0.38.19** A picture opens in a Mac Quick Look panel at the size Quick
+  Look gives the file, not the size of the page's smaller copy. The copy
+  shown while the file loads stands in at the file's width, which the page
+  states in `srcset`. 0.38.15's 85% frame is gone: Quick Look shrank the
+  panel back to the copy as soon as the copy loaded.
+
 - **0.38.18** In wide windows the inspector toggle has its own glass button
   beside the page's toolbar actions.
 

@@ -76,6 +76,8 @@ final class ShellPreview: NSObject {
         var picture = true
         var localName: String?
         var localSize: Int64?
+        /// How many pixels wide the file is, as the page's `srcset` says.
+        var width: Double?
     }
 
     /// What the screen says to a challenge from its own origin
@@ -745,25 +747,30 @@ extension ShellPreview: @preconcurrency QLPreviewPanelDataSource, QLPreviewPanel
         let url = wanted[pressed]
         defer { Self.releaseBlob(url, from: webView) }
         let name = shown.localName ?? url.lastPathComponent
-        let picture = shown.picture || Self.isPicture(URL(fileURLWithPath: name))
         // The page's bytes are the file: it is all there is.
         if let page = fileFromPage(shown, for: url, at: pressed) {
             let item = Item(url: page, name: name, standIn: false)
             item.coming = false
             items = [item]
-            guard present(at: 0, from: webView, picture: picture || Self.isPicture(page)) else { return }
+            guard present(at: 0, from: webView) else { return }
             return await neighbours(of: item, wanted, at: pressed, from: webView, answer: answer)
         }
+        // Quick Look sizes its panel to the picture it shows, by its pixels,
+        // and does so again once that has loaded, over any frame set before.
+        // The page's picture is a smaller copy, so it stands in at the
+        // file's size: the panel takes the size it will keep for the file.
+        let bounds = webView.window?.screen?.visibleFrame.size
         var standIn: URL?
         if let bytes = shown.bytes {
-            standIn = writeStandIn(bytes, type: shown.type)
-        } else if shown.picture, let seen = await Self.snapshot(of: frames[url], in: webView) {
-            standIn = writeStandIn(seen.0)
+            standIn = writeStandIn(bytes, type: shown.type, width: shown.width, within: bounds)
+        } else if shown.picture, let seen = await Self.snapshot(of: frames[url], in: webView),
+                  let tiff = seen.0.tiffRepresentation {
+            standIn = writeStandIn(tiff, type: "image/tiff", width: shown.width, within: bounds)
         }
         guard phase == .opening, !Task.isCancelled else { return }
         let item = Item(url: standIn, name: name, standIn: standIn != nil)
         items = [item]
-        guard present(at: 0, from: webView, picture: picture) else { return }
+        guard present(at: 0, from: webView) else { return }
 
         var told = -1
         let first = await Fetch.file(
@@ -809,10 +816,44 @@ extension ShellPreview: @preconcurrency QLPreviewPanelDataSource, QLPreviewPanel
         if items.count > 1 { reload(at: before.count) }
     }
 
-    /// The page's picture, as a file of its own in the look's folder.
-    private func writeStandIn(_ image: NSImage) -> URL? {
-        guard let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
-              let png = bitmap.representation(using: .png, properties: [:]) else { return nil }
+    /// The pixel size the page's picture (`pixels`) stands in at, for a file
+    /// `width` pixels wide, or nil to leave it as it is. Quick Look never
+    /// shows a picture larger than the screen, so no larger than `bounds`
+    /// either: past that, the panel is the same.
+    static func standInSize(_ pixels: CGSize, width: Double?, within bounds: CGSize?) -> CGSize? {
+        guard let width, pixels.width >= 1, pixels.height >= 1, width > pixels.width else { return nil }
+        var size = CGSize(width: width, height: width * pixels.height / pixels.width)
+        if let bounds, bounds.width >= 1, bounds.height >= 1 {
+            let fit = min(1, bounds.width / size.width, bounds.height / size.height)
+            size = CGSize(width: size.width * fit, height: size.height * fit)
+        }
+        size = CGSize(width: size.width.rounded(), height: size.height.rounded())
+        return size.width > pixels.width ? size : nil
+    }
+
+    /// The page's picture, as a file of its own in the look's folder, at the
+    /// size it stands in at (`standInSize`).
+    private func writeStandIn(_ bytes: Data, type: String?, width: Double?, within bounds: CGSize?) -> URL? {
+        guard let bitmap = NSBitmapImageRep(data: bytes) else {
+            return type == "image/tiff" ? nil : writeStandIn(bytes, type: type)
+        }
+        let pixels = CGSize(width: bitmap.pixelsWide, height: bitmap.pixelsHigh)
+        guard let size = Self.standInSize(pixels, width: width, within: bounds) else {
+            if type != "image/tiff" { return writeStandIn(bytes, type: type) }
+            return bitmap.representation(using: .png, properties: [:]).flatMap { writeStandIn($0, type: "image/png") }
+        }
+        guard let larger = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+            let context = NSGraphicsContext(bitmapImageRep: larger) else { return writeStandIn(bytes, type: type) }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        context.imageInterpolation = .high
+        bitmap.draw(in: CGRect(origin: .zero, size: size), from: .zero, operation: .copy,
+                    fraction: 1, respectFlipped: false, hints: nil)
+        NSGraphicsContext.restoreGraphicsState()
+        guard let png = larger.representation(using: .png, properties: [:]) else { return writeStandIn(bytes, type: type) }
         return writeStandIn(png, type: "image/png")
     }
 
@@ -872,21 +913,11 @@ extension ShellPreview: @preconcurrency QLPreviewPanelDataSource, QLPreviewPanel
         }
     }
 
-    /// The first image may only be the thumbnail drawn by the page.
-    /// Size the panel from the source display, independently of those pixels.
-    static func pictureFrame(in visible: CGRect) -> CGRect {
-        visible.insetBy(dx: (visible.width * 0.075).rounded(),
-                        dy: (visible.height * 0.075).rounded())
-    }
-
-    private func present(at index: Int, from webView: WKWebView, picture: Bool) -> Bool {
+    private func present(at index: Int, from webView: WKWebView) -> Bool {
         guard let panel = QLPreviewPanel.shared(), webView.window != nil else {
             close()
             return false
         }
-        // A panel already in use keeps the size the person chose, including
-        // while the original replaces a thumbnail or adjacent files arrive.
-        let opening = !panel.isVisible
         // The look it takes the panel from goes, its file with it.
         if let replacing {
             self.replacing = nil
@@ -919,9 +950,6 @@ extension ShellPreview: @preconcurrency QLPreviewPanelDataSource, QLPreviewPanel
         }
         panel.reloadData()
         panel.currentPreviewItemIndex = index
-        if opening, picture, let screen = webView.window?.screen {
-            panel.setFrame(Self.pictureFrame(in: screen.visibleFrame), display: true)
-        }
         return true
     }
 
