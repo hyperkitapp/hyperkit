@@ -6,6 +6,10 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## 0.39
 
+- **0.39.1** The view a trailing column shows is pressed in the toolbar by a
+  soft fill in the bar's own ink, not the accent filled in: on is quiet, as
+  a Mac's toolbar shows a control that is on.
+
 - **0.39.0** A trailing column can have views: inspector items with a
   `data-shell-pane` are drawn in a wide window as one group of buttons that
   pick the page the inspector shows and, pressed again, put it away, as

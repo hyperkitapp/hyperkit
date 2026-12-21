@@ -2911,21 +2911,33 @@ struct InspectorViewToggle: View {
     let font: Font
     let maxWidth: CGFloat
 
+    private var pressed: Bool { model.inspectorPresented && model.inspectorView(of: screen) == index }
+
     var body: some View {
-        Toggle(isOn: Binding(
-            get: { model.inspectorPresented && model.inspectorView(of: screen) == index },
-            set: { _ in model.pickInspectorView(index, on: screen) }
-        )) {
-            if let icon = view.icon {
-                Image(systemName: ShellIconMap.symbol(for: icon))
-                    .accessibilityLabel(view.label)
-            } else {
-                Text(view.label).font(font).lineLimit(1)
-                    .frame(maxWidth: maxWidth)
-                    .fixedSize()
+        // A button, not a toggle: a toggle's on is the accent, filled,
+        // louder than what it says (the column is open on this). Pressed
+        // is a soft fill in the bar's own ink, as a Mac's toolbar shows a
+        // control that is on.
+        Button { model.pickInspectorView(index, on: screen) } label: {
+            Group {
+                if let icon = view.icon {
+                    Image(systemName: ShellIconMap.symbol(for: icon))
+                        .accessibilityLabel(view.label)
+                } else {
+                    Text(view.label).font(font).lineLimit(1)
+                        .frame(maxWidth: maxWidth)
+                        .fixedSize()
+                }
             }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background {
+                if pressed { Capsule().fill(Color.primary.opacity(0.1)) }
+            }
+            .contentShape(Capsule())
         }
-        .toggleStyle(.button)
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(pressed ? .isSelected : [])
         .help(view.label)
     }
 }
