@@ -358,6 +358,11 @@ follows the main page: it goes wherever the main page's `data-shell-pane` for
 it says, and closes when it says none. As the window narrows the inspector
 gives way first, then the sidebar, and they come back as it widens.
 
+An inspector can have views, as Keynote's does: declare each as an inspector
+item with a page of its own (`data-shell-item="inspector"
+data-shell-pane="…?view=files"`). A wide window draws them as a group of
+buttons that pick what the column shows and, pressed again, put it away.
+
 A sidebar pane's page may declare items in its header (`data-shell-item`), and
 the app draws them in the toolbar over the sidebar: the button that makes a new
 one of what it lists. The pane is marked `shell-pane-items` then, so the page

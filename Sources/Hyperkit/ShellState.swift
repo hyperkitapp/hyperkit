@@ -153,7 +153,12 @@ public struct ShellHeader: Codable, Equatable {
     /// The sidebar's show/hide, which a wide layout draws at the leading edge.
     public var sidebar: ShellHeaderItem? { items.first(where: { $0.id == "sidebar" }) }
     /// The trailing column's show/hide, which a wide layout draws at the trailing edge.
-    public var inspector: ShellHeaderItem? { items.first(where: { $0.id == "inspector" }) }
+    public var inspector: ShellHeaderItem? { items.first(where: { $0.id == "inspector" && $0.pane == nil }) }
+    /// The trailing column's views (`data-shell-item="inspector"` with a
+    /// `data-shell-pane`): each a page the column can show, in the page's
+    /// order. A wide window draws them as one group of buttons that pick
+    /// what the column shows and, pressed again, put it away.
+    public var views: [ShellHeaderItem] { items.filter { $0.id == "inspector" && $0.pane != nil } }
 }
 
 public struct ShellHeaderItem: Codable, Equatable, Identifiable {
@@ -168,14 +173,22 @@ public struct ShellHeaderItem: Codable, Equatable, Identifiable {
     public var wideOnly: Bool?
     /// The control declares a native popover. The page still owns its URL.
     public var opensPopover: Bool?
+    /// The item stands in a phone's bar and nowhere else
+    /// (`data-shell-toolbar="compact"`): a wide window leaves it out.
+    public var compactOnly: Bool?
+    /// On an inspector item: the page that is one of the column's views
+    /// (`data-shell-pane`), as the page wrote it.
+    public var pane: String?
 
-    public init(id: String, label: String, icon: String? = nil, href: String? = nil, wideOnly: Bool? = nil, opensPopover: Bool? = nil) {
+    public init(id: String, label: String, icon: String? = nil, href: String? = nil, wideOnly: Bool? = nil, opensPopover: Bool? = nil, compactOnly: Bool? = nil, pane: String? = nil) {
         self.id = id
         self.label = label
         self.icon = icon
         self.href = href
         self.wideOnly = wideOnly
         self.opensPopover = opensPopover
+        self.compactOnly = compactOnly
+        self.pane = pane
     }
 }
 

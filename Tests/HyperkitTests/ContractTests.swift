@@ -592,6 +592,75 @@ final class SheetCompletionTests: XCTestCase {
         XCTAssertNil(model.lanes[0].drawer)
     }
 
+    /// Inspector items with a `data-shell-pane` are the column's views:
+    /// a press shows that view, opening a column put away; a press on the
+    /// view showing puts it away. The pick is kept, by its place, as the
+    /// main screen moves. A phone draws none and a press there does nothing.
+    func testInspectorViewsPickWhatTheColumnShowsAndPutItAway() {
+        let model = ShellStackModel(origin: URL(string: "https://x.test")!)
+        model.wideLayout = true
+        model.inspectorShown = true
+        func page(_ n: Int) -> [String: Any] {
+            ["kind": "state", "url": "https://x.test/threads/\(n)", "values": [:], "tabs": [],
+             "header": ["title": "Thread", "items": [
+                ["id": "inspector", "label": "People", "icon": "people", "pane": "/threads/\(n)/details?view=people"],
+                ["id": "inspector", "label": "Files", "icon": "folder", "pane": "/threads/\(n)/details?view=files"],
+                ["id": "action", "label": "Options", "icon": "gear", "compactOnly": true],
+            ]],
+             "panes": ["inspector": "/threads/\(n)/details?view=people"]]
+        }
+        model.root.receive(page(7))
+        let header = model.root.state?.header
+        XCTAssertEqual(header?.views.map(\.label), ["People", "Files"])
+        XCTAssertNil(header?.inspector, "views stand in for the fold")
+        XCTAssertEqual(header?.trailing.map(\.label), ["Options"], "a view is not an action")
+        let inspector = model.lanes[0].inspector!
+        XCTAssertEqual(inspector.requestedURL?.query, "view=people", "the column the page names, at first")
+        XCTAssertEqual(model.inspectorView(of: model.root), 0, "and so its view is the one pressed")
+
+        model.pickInspectorView(1, on: model.root)
+        XCTAssertTrue(model.lanes[0].inspector === inspector, "one inspector, taken to the view")
+        XCTAssertEqual(inspector.requestedURL?.query, "view=files")
+        XCTAssertEqual(model.inspectorView(of: model.root), 1)
+        XCTAssertTrue(model.inspectorPresented)
+
+        model.pickInspectorView(1, on: model.root)
+        XCTAssertFalse(model.inspectorPresented, "pressed again, the column is put away")
+        model.pickInspectorView(1, on: model.root)
+        XCTAssertTrue(model.inspectorPresented, "and pressed once more, it is back on that view")
+        model.pickInspectorView(0, on: model.root)
+        model.pickInspectorView(1, on: model.root)
+        XCTAssertTrue(model.inspectorPresented, "another view switches, never shuts")
+
+        // Where both columns will not fit, a picked view keeps the column it
+        // stands in: the column's page changing does not crowd it out.
+        model.widthFoldsSidebar = false
+        model.root.receive(page(7).merging(["panes": ["sidebar": "/threads", "inspector": "/threads/7/details?view=people"]]) { $1 })
+        model.fit(width: 280 + 320 + ShellStackModel.mainMinWidth - 10)
+        model.showInspector(true)
+        XCTAssertTrue(model.inspectorPresented)
+        model.pickInspectorView(0, on: model.root)
+        model.inspectorMoved()
+        XCTAssertTrue(model.inspectorPresented, "a switch where room is short keeps the column")
+        XCTAssertEqual(model.sidebarColumns, .detailOnly, "and the sidebar gives way")
+        model.pickInspectorView(1, on: model.root)
+        model.inspectorMoved()
+
+        // The main screen moves: the next page's column opens on the same view.
+        model.root.receive(page(8))
+        XCTAssertEqual(inspector.requestedURL?.path, "/threads/8/details")
+        XCTAssertEqual(inspector.requestedURL?.query, "view=files")
+
+        // A view that is not the app's to load is never one.
+        model.pickInspectorView(5, on: model.root)
+        XCTAssertEqual(model.inspectorView(of: model.root), 1)
+
+        // A phone has no column: a press does nothing.
+        model.wideLayout = false
+        model.pickInspectorView(0, on: model.root)
+        XCTAssertNil(model.inspectorURL(for: model.lanes[0]))
+    }
+
     /// A split's sidebar has the items its own page declares, in the bar
     /// over its column; the main page's items stay the main page's. A phone,
     /// whose sidebar is a drawer with no bar of its own, draws none.
@@ -4189,5 +4258,32 @@ final class BridgeMessageTests: XCTestCase {
         screen.receive(["kind": "action", "name": "refresh", "href": "/x", "status": "ok", "then": "close"])
         XCTAssertEqual(heard?.0, "refresh")
         XCTAssertEqual(heard?.1, [:])
+    }
+}
+
+/// What the page's markup says of the column's views and a phone's items,
+/// as the bridge reads it.
+@MainActor
+final class InspectorViewBridgeTests: XCTestCase {
+    func testTheBridgeReadsInspectorViewsAndCompactItems() async throws {
+        let screen = ShellScreen(origin: URL(string: "https://x.test")!)
+        screen.webView.loadHTMLString("""
+        <!doctype html><html><body>
+        <header data-shell-chrome="header"><h1 data-shell-title>Thread</h1>
+          <button data-shell-item="inspector" data-shell-pane="/t/7/side?view=a" data-shell-icon="people" aria-label="People"></button>
+          <button data-shell-item="inspector" data-shell-pane="/t/7/side?view=b">Files</button>
+          <button data-shell-item="inspector" aria-label="Details"></button>
+          <a href="/t/7/settings" data-shell-item="action" data-shell-icon="gear" data-shell-toolbar="compact" aria-label="Settings"></a>
+        </header>
+        <aside data-shell-inspector data-shell-pane="/t/7/side?view=a"></aside>
+        </body></html>
+        """, baseURL: URL(string: "https://x.test/t/7")!)
+        for _ in 0..<200 where screen.state?.header == nil { try await Task.sleep(for: .milliseconds(25)) }
+        let header = try XCTUnwrap(screen.state?.header)
+        XCTAssertEqual(header.views.map(\.label), ["People", "Files"])
+        XCTAssertEqual(header.views.map(\.pane), ["https://x.test/t/7/side?view=a", "https://x.test/t/7/side?view=b"])
+        XCTAssertEqual(header.inspector?.label, "Details", "the fold is the one with no page")
+        XCTAssertEqual(header.trailing.first?.compactOnly, true)
+        XCTAssertEqual(screen.state?.panes.inspector, "https://x.test/t/7/side?view=a")
     }
 }

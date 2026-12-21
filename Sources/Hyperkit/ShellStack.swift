@@ -27,6 +27,10 @@ public struct ShellLane: Identifiable {
     /// page in view declares one (`ShellPanes.inspector`): one screen per
     /// lane, taken to each page's own as the main screen moves.
     public var inspector: ShellScreen?
+    /// Which of the main page's inspector views a person last picked, by
+    /// its place among them: kept as the main screen moves, so the next
+    /// page's column opens on the same view.
+    public var inspectorView: Int?
     /// Roots this lane showed before, most recent last: alive and
     /// connected, so going back to one is a swap, not a load. The server
     /// keeps each current; the shell only bounds how many there are
@@ -981,6 +985,13 @@ public final class ShellStackModel: ObservableObject {
         fit(keeping: shown ? .inspector : nil)
     }
 
+    /// The column to the right shows another page: a page of its own, or
+    /// a view a person picked. One standing in the window keeps its place,
+    /// and the sidebar gives way to it, not the column a person chose.
+    func inspectorMoved() {
+        fit(keeping: inspectorPresented ? .inspector : nil)
+    }
+
     /// The window is this wide now.
     func fit(width: CGFloat) {
         guard width > 0 else { return }
@@ -1054,10 +1065,39 @@ public final class ShellStackModel: ObservableObject {
         return pane.state?.header?.trailing ?? []
     }
 
-    /// The page to the right of a lane's main screen, as it declares it.
+    /// The page to the right of a lane's main screen, as it declares it:
+    /// the view a person picked, else the column it names.
     public func inspectorURL(for lane: ShellLane) -> URL? {
-        guard wideLayout else { return nil }
-        return paneURL(mainScreen(of: lane).state?.panes.inspector)
+        guard wideLayout, let declared = paneURL(mainScreen(of: lane).state?.panes.inspector) else { return nil }
+        let views = mainScreen(of: lane).state?.header?.views ?? []
+        if let at = lane.inspectorView, views.indices.contains(at), let url = paneURL(views[at].pane) { return url }
+        return declared
+    }
+
+    /// Which of a screen's inspector views the column shows: the one picked,
+    /// else the one that is the page the column names. Nil when the screen
+    /// is no lane's main screen, or the column shows none of them.
+    public func inspectorView(of screen: ShellScreen) -> Int? {
+        guard let lane = lanes.first(where: { mainScreen(of: $0) === screen }),
+              let shown = inspectorURL(for: lane) else { return nil }
+        let views = screen.state?.header?.views ?? []
+        return views.indices.first { paneURL(views[$0].pane).map { Self.sameAddress($0, shown) } ?? false }
+    }
+
+    /// A press on one of the column's views, Keynote's way: the column shows
+    /// that view, opening if it was put away; pressed while it shows that
+    /// view, the column is put away.
+    public func pickInspectorView(_ index: Int, on screen: ShellScreen) {
+        guard wideLayout, let i = lanes.firstIndex(where: { mainScreen(of: $0) === screen }) else { return }
+        let views = screen.state?.header?.views ?? []
+        guard views.indices.contains(index), paneURL(views[index].pane) != nil else { return }
+        if inspectorPresented, inspectorView(of: screen) == index {
+            showInspector(false)
+            return
+        }
+        lanes[i].inspectorView = index
+        prepareInspector(lanes[i].id)
+        if !inspectorPresented { showInspector(true) }
     }
 
     /// A pane's address as a page declares it, when it is one the app loads
@@ -2565,7 +2605,7 @@ struct LaneView: View {
             // beside the sidebar, never under it.
             .navigationSplitViewStyle(.balanced)
             .onChange(of: width, initial: true) { _, width in model.fit(width: width) }
-            .onChange(of: model.inspectorURL(for: lane)) { model.fit(keeping: nil) }
+.onChange(of: model.inspectorURL(for: lane)) { model.inspectorMoved() }
         } else {
             drawn
                 // A launch that remembers a split makes its sidebar at once,
@@ -2749,7 +2789,8 @@ struct InspectorPane: ViewModifier {
             .toolbar {
                 // A page that declares its own fold has it drawn by its
                 // chrome, which toggles this one (`ScreenChrome`).
-                if has, model.mainScreen(of: lane).state?.header?.inspector == nil {
+                if has, model.mainScreen(of: lane).state?.header?.inspector == nil,
+                   model.mainScreen(of: lane).state?.header?.views.isEmpty ?? true {
                     ToolbarItem(placement: .primaryAction) {
                         Button { model.showInspector(!model.inspectorPresented) } label: {
                             Label(model.inspectorPresented ? "Hide details" : "Show details", systemImage: "sidebar.right")
@@ -2858,6 +2899,37 @@ struct CapWidth: Layout {
 /// button pops it, standing in for the page's ‹, so the page's back item
 /// is not drawn twice. Every tap on an item clicks the page's control
 /// (`ShellScreen.activate(item:)`): native never routes.
+/// One of the inspector's views in the bar, pressed while the column shows
+/// it. Its own view, watching the window's model: the chrome around it
+/// redraws for its screen, not for the columns, so a toggle there kept the
+/// state it was drawn with.
+struct InspectorViewToggle: View {
+    @ObservedObject var model: ShellStackModel
+    @ObservedObject var screen: ShellScreen
+    let index: Int
+    let view: ShellHeaderItem
+    let font: Font
+    let maxWidth: CGFloat
+
+    var body: some View {
+        Toggle(isOn: Binding(
+            get: { model.inspectorPresented && model.inspectorView(of: screen) == index },
+            set: { _ in model.pickInspectorView(index, on: screen) }
+        )) {
+            if let icon = view.icon {
+                Image(systemName: ShellIconMap.symbol(for: icon))
+                    .accessibilityLabel(view.label)
+            } else {
+                Text(view.label).font(font).lineLimit(1)
+                    .frame(maxWidth: maxWidth)
+                    .fixedSize()
+            }
+        }
+        .toggleStyle(.button)
+        .help(view.label)
+    }
+}
+
 struct ScreenChrome: ViewModifier {
     @ObservedObject var screen: ShellScreen
     let model: ShellStackModel
@@ -3294,14 +3366,29 @@ struct ScreenChrome: ViewModifier {
                 }
                 #endif
                 let actions = (header?.trailing ?? []).filter { item in
-                    (model.wideLayout || item.wideOnly != true) && !(item.id == "account" && model.barPresent)
+                    (model.wideLayout || item.wideOnly != true) && !(model.wideLayout && item.compactOnly == true)
+                        && !(item.id == "account" && model.barPresent)
                 }
                 // The trailing column's show/hide (an inspector, a detail
                 // column), at the far trailing edge of a wide window: a tap
                 // clicks the page's own fold, as the sidebar's does.
                 // Where the column is a pane of the split, the button opens
                 // and closes the split's (`InspectorPane`), not the page's.
-                if model.wideLayout, !presented, let fold = header?.inspector {
+                // The column's views, where the page declares them: one group
+                // of buttons that pick what the column shows, the one showing
+                // pressed; it stands in for the fold.
+                let views = model.wideLayout && !presented ? (header?.views ?? []) : []
+                if !views.isEmpty, model.hasInspectorPane(screen) {
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        ForEach(Array(views.enumerated()), id: \.offset) { index, view in
+                            InspectorViewToggle(model: model, screen: screen, index: index, view: view,
+                                                font: itemFont, maxWidth: wideBar ? 180 : 92)
+                        }
+                    }
+                    if !actions.isEmpty {
+                        ToolbarSpacer(.fixed, placement: .primaryAction)
+                    }
+                } else if model.wideLayout, !presented, let fold = header?.inspector {
                     ToolbarItem(placement: .primaryAction) {
                         Button {
                             if model.hasInspectorPane(screen) { model.showInspector(!model.inspectorPresented) }

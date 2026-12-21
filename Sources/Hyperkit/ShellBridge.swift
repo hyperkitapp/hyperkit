@@ -152,6 +152,14 @@ public enum ShellBridge {
         return null;
       }
 
+      // An inspector view's page, as an absolute address, the way a
+      // column's is (readPanes); none when it names none.
+      function paneHref(a) {
+        var raw = a.getAttribute("data-shell-pane");
+        if (raw === null) { return null; }
+        try { return new URL(raw || location.href, location.href).href; } catch (e) { return null; }
+      }
+
       function readHeader() {
         var h = document.querySelector('[data-shell-chrome="header"]');
         if (!h) { return null; }
@@ -169,10 +177,16 @@ public enum ShellBridge {
               icon: a.getAttribute("data-shell-icon"),
               href: a.getAttribute("href"),
               opensPopover: a.getAttribute("data-shell") === "popover" ? true : null,
-              wideOnly: a.getAttribute("data-shell-toolbar") === "only" ? true : null
+              wideOnly: a.getAttribute("data-shell-toolbar") === "only" ? true : null,
+              compactOnly: a.getAttribute("data-shell-toolbar") === "compact" ? true : null,
+              pane: a.getAttribute("data-shell-item") === "inspector" ? paneHref(a) : null
             };
           }
-        );
+        ).filter(function(item) {
+          // An inspector item is the column's own: its fold is taken below,
+          // its views with their pages.
+          return item.id !== "inspector" || item.pane !== null;
+        });
         // The sidebar's own fold stands in the rail, not the header: one
         // item the bar may take from anywhere.
         var fold = document.querySelector('[data-shell-item="sidebar"]');
@@ -180,10 +194,21 @@ public enum ShellBridge {
           items.push({ id: "sidebar", label: fold.getAttribute("aria-label") || "Sidebar", icon: "sidebar", href: null });
         }
         // The trailing column's fold, the same way.
-        var side = document.querySelector('[data-shell-item="inspector"]');
+        var side = document.querySelector('[data-shell-item="inspector"]:not([data-shell-pane])');
         if (side) {
           items.push({ id: "inspector", label: side.getAttribute("aria-label") || "Inspector", icon: "inspector", href: null });
         }
+        // And its views, wherever they stand: each a page the column shows.
+        Array.prototype.forEach.call(document.querySelectorAll('[data-shell-item="inspector"][data-shell-pane]'), function(a) {
+          if (h.contains(a)) { return; }
+          items.push({
+            id: "inspector",
+            label: a.getAttribute("data-shell-label") || a.getAttribute("aria-label") || (a.textContent || "").trim(),
+            icon: a.getAttribute("data-shell-icon"),
+            href: null,
+            pane: paneHref(a)
+          });
+        });
         // A title that is (or holds) a link leads somewhere: the bar's
         // title becomes a button that clicks it.
         var titleLink = name && name.matches("[data-shell-title]")

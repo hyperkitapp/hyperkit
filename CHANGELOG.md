@@ -4,7 +4,12 @@ Each release is a git tag. Newest first. The commit a tag points at has the
 long version. A release sets the same version in `elixir/mix.exs` and
 `elixir/package.json`; CI fails when they differ.
 
-## Unreleased
+## 0.39
+
+- **0.39.0** A trailing column can have views: inspector items with a
+  `data-shell-pane` are drawn in a wide window as one group of buttons that
+  pick the page the inspector shows and, pressed again, put it away, as
+  Keynote's do. `data-shell-toolbar="compact"` keeps an item to a phone's bar.
 
 - A deeper link with no `data-shell` starts loading as the finger comes down,
   as a link that says `push` does. A link that says `window` is no longer

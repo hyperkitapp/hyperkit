@@ -554,8 +554,10 @@ Pushed titles and sheets keep their existing spacing.
 | `data-shell-item="close"` | the page's own way out of a sheet or popover. It, or any item with `data-shell-icon="close"`, takes the place of the app's ✕. |
 | `data-shell-item="action"` | with a `data-shell-icon`: drawn as the icon alone; its words are its accessible name, and a Mac's tooltip |
 | `data-shell-item="account"` | you. Not drawn on a wide window, nor on a phone whose tabs have an account tab; elsewhere drawn as its words. Its words also name you at a wide window's trailing edge when the account tab has no `data-shell-label`. |
+| `data-shell-toolbar="compact"` | on such a control: draw it in a phone's bar alone, never a wide window's toolbar (0.39.0). For what a wide window has another way to reach, such as a column's views (below). An older app draws it everywhere. |
 | `data-shell-toolbar="only"` | on such a control: draw it in a wide window's toolbar alone, never a phone's bar. Every window draws every other item the page declares: the app's bar is the page's header, on every platform and at every width (0.36.0; a build of 0.35 or earlier drew on a wide window only the items marked `data-shell-toolbar`, and left the page to keep its own header there). |
 | `data-shell-item="inspector"` | anywhere in the page: the show/hide of the page's trailing column (an inspector, a detail column). A wide window draws it at the toolbar's trailing edge and a tap clicks the element, as `data-shell-item="sidebar"` does for the sidebar at the leading edge. A phone's bar does not draw it. |
+| `data-shell-item="inspector"` with `data-shell-pane="<url>"` | one of the trailing column's views: a page the column can show (0.39.0). Declare several, each with its `data-shell-label` (or `aria-label`, or text) and an optional `data-shell-icon`. See "The inspector's views" below. |
 | `data-shell-chrome="<part>"` | any other web chrome the app replaces (`masthead`, `sidebar-toggle`) |
 
 A tap on a native toolbar button clicks the real element in the page. The
@@ -852,6 +854,32 @@ and closes the inspector pane instead of clicking the page's element. A page
 with an inspector pane and no such item gets a button anyway. Since 0.38.18,
 wide native windows give the inspector toggle its own group beside the page's
 actions. Older builds group them together. The browser draws the page as usual.
+
+**The inspector's views.** A page whose trailing column can show more than one
+thing declares each as an inspector item with a page of its own, the way
+Keynote's buttons at the top right pick what its inspector shows:
+
+```html
+<aside data-shell-inspector data-shell-pane="/threads/7/details?view=people">…</aside>
+<header data-shell-chrome="header">
+  …
+  <button data-shell-item="inspector" data-shell-pane="/threads/7/details?view=people" data-shell-icon="people" aria-label="People"></button>
+  <button data-shell-item="inspector" data-shell-pane="/threads/7/details?view=files" data-shell-icon="folder" aria-label="Files"></button>
+</header>
+```
+
+A wide window draws them as one group of buttons in place of the inspector's
+fold, the one the column shows pressed. A press on another loads its page in
+the inspector and opens the column if it was put away; a press on the one
+showing puts the column away. The app does not click the page's element. With
+no view picked the column shows the page it names, and the view with that
+address is the pressed one. The pick is kept by its place among the views as
+the main pane moves, so the next page's column opens on the same view. A
+view's address follows the rules for a pane's (same origin, not an
+interceptor's); one that breaks them is never drawn as picked or loaded. A
+phone's bar draws no views, and a browser draws your buttons as they are, so
+give them a behaviour of your own there. A build of 0.38 or earlier treats
+the first as the inspector's fold.
 
 A build of 0.30 or earlier ignores `data-shell-pane` and lays the page out as a
 browser does.
