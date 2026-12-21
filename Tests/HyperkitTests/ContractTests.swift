@@ -2974,6 +2974,19 @@ final class WarmPresentationTests: XCTestCase {
 /// a phone too, sized to its page; every other popover keeps today's form.
 @MainActor
 final class TitlePopoverTests: XCTestCase {
+    func testInspectorIsSeparateFromOrderedPageActions() throws {
+        let model = ShellStackModel(origin: URL(string: "https://x.test")!)
+        let screen = model.root
+        screen.receive(["kind": "state", "url": "https://x.test/", "values": [:], "tabs": [],
+                        "header": ["items": [["id": "sort", "label": "Newest", "opensPopover": true],
+                                             ["id": "inspector", "label": "Details"],
+                                             ["id": "settings", "label": "Settings"]]]])
+        let header = try XCTUnwrap(screen.state?.header)
+        XCTAssertEqual(header.inspector?.label, "Details")
+        XCTAssertEqual(header.trailing.map(\.id), ["sort", "settings"])
+        XCTAssertEqual(header.trailing.first?.opensPopover, true)
+    }
+
     func testToolbarItemOwnsOnlyItsNativePopoverAndReleasesItOnDismissal() async throws {
         let model = ShellStackModel(origin: URL(string: "https://x.test")!)
         let screen = model.root
@@ -3847,6 +3860,8 @@ final class ExtensionTests: XCTestCase {
         XCTAssertTrue(stack.contains("pushed || header != nil || screen.state != nil"))
         // Every item the page declares stands in a wide window's toolbar.
         XCTAssertTrue(stack.contains("(model.wideLayout || item.wideOnly != true)"))
+        // The inspector controls the window. Give it its own group when actions follow.
+        XCTAssertTrue(stack.contains("ToolbarSpacer(.fixed, placement: .primaryAction)"))
     }
 
     func testALookTakesTheFilesNearestTheOnePressed() {

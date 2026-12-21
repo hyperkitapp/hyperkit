@@ -844,7 +844,9 @@ html.shell-panes [data-shell-pane] { display: none; }
 platform's own sidebar button, so a `data-shell-item="sidebar"` the page
 declares is not drawn. A `data-shell-item="inspector"` is still drawn, and opens
 and closes the inspector pane instead of clicking the page's element. A page
-with an inspector pane and no such item gets a button anyway.
+with an inspector pane and no such item gets a button anyway. Since 0.38.18,
+wide native windows give the inspector toggle its own group beside the page's
+actions. Older builds group them together. The browser draws the page as usual.
 
 A build of 0.30 or earlier ignores `data-shell-pane` and lays the page out as a
 browser does.

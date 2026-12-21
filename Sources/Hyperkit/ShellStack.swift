@@ -3293,6 +3293,9 @@ struct ScreenChrome: ViewModifier {
                     }
                 }
                 #endif
+                let actions = (header?.trailing ?? []).filter { item in
+                    (model.wideLayout || item.wideOnly != true) && !(item.id == "account" && model.barPresent)
+                }
                 // The trailing column's show/hide (an inspector, a detail
                 // column), at the far trailing edge of a wide window: a tap
                 // clicks the page's own fold, as the sidebar's does.
@@ -3308,6 +3311,10 @@ struct ScreenChrome: ViewModifier {
                         }
                         .help(fold.label)
                     }
+                    // The split's toggle gets its own glass beside the page's actions.
+                    if !actions.isEmpty {
+                        ToolbarSpacer(.fixed, placement: .primaryAction)
+                    }
                 }
                 ToolbarItemGroup(placement: .primaryAction) {
                     // One role the bar stands in for: `account`, when the
@@ -3318,9 +3325,7 @@ struct ScreenChrome: ViewModifier {
                     // Every window draws every item the page declares: the
                     // page draws none of its own in the app. One that says
                     // `data-shell-toolbar="only"` is a wide window's alone.
-                    ForEach((header?.trailing ?? []).filter { item in
-                        (model.wideLayout || item.wideOnly != true) && !(item.id == "account" && model.barPresent)
-                    }) { item in
+                    ForEach(actions) { item in
                         Button {
                             screen.activate(item: item.id)
                         } label: {

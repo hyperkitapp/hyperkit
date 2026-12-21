@@ -2,7 +2,7 @@ defmodule Hyperkit.MixProject do
   use Mix.Project
 
   # The same version as the Swift package: one release tag for both.
-  @version "0.38.17"
+  @version "0.38.18"
   @source "https://github.com/hyperkitapp/hyperkit"
 
   def project do

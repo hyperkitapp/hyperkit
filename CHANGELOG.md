@@ -14,6 +14,9 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## 0.38
 
+- **0.38.18** In wide windows the inspector toggle has its own glass button
+  beside the page's toolbar actions.
+
 - **0.38.17** A toolbar item can open a popover anchored to its button,
   with a chevron on text buttons. Mac titles have more room beside the
   sidebar, and a reopened inspector keeps the page's current background.
