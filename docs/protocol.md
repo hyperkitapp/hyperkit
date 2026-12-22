@@ -368,8 +368,11 @@ larger than the screen. The panel opens at the size Quick Look gives the
 file itself. A `srcset` that says no width leaves the page's picture as it
 is. 0.38.15 to 0.38.18 set the panel to 85% of the screen as it opened, and
 Quick Look shrank it to the page's copy once that loaded; 0.38.14 and
-earlier left the panel at the copy's size. The browser and phone viewers are
-unchanged.
+earlier left the panel at the copy's size. From 0.39.4 the panel opens
+once, at the frame Quick Look gives the picture, where it was last left in
+the run or else where Quick Look centres it; 0.39.3 and earlier showed it
+empty first, at the frame it had, and then moved it. The browser and phone
+viewers are unchanged.
 
 From 0.38.14 a Mac page can call `window.shellPreview(file)` from a click
 to open a local JavaScript File in Quick Look, including before upload.

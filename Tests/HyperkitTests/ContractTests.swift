@@ -3842,6 +3842,38 @@ final class ExtensionTests: XCTestCase {
         let preview = try String(contentsOf: root.appendingPathComponent("Sources/Hyperkit/ShellPreview.swift"), encoding: .utf8)
         XCTAssertFalse(preview.contains("panel.setFrame("))
     }
+
+    /// A Mac panel shows once, at the frame Quick Look gives its picture:
+    /// not empty at the frame it had, nor at Quick Look's own size while it
+    /// draws, and then moved.
+    @MainActor
+    func testAQuickLookPanelShowsOnceItHasThePicturesFrame() throws {
+        let screen = CGSize(width: 2560, height: 1415)
+        // The picture at its size, inside the panel's bar and margins.
+        XCTAssertTrue(ShellPreview.holds(CGSize(width: 1290, height: 675), picture: CGSize(width: 1280, height: 632), within: screen))
+        XCTAssertTrue(ShellPreview.holds(CGSize(width: 710, height: 943), picture: CGSize(width: 700, height: 900), within: screen))
+        // A small one in Quick Look's narrowest panel.
+        XCTAssertTrue(ShellPreview.holds(CGSize(width: 370, height: 223), picture: CGSize(width: 200, height: 150), within: screen))
+        // One larger than the screen, scaled down to fill it one way.
+        XCTAssertTrue(ShellPreview.holds(CGSize(width: 2444, height: 1341), picture: CGSize(width: 3000, height: 1600), within: screen))
+        // Quick Look's own sizes while it draws, and the last picture's.
+        for loading in [CGSize(width: 800, height: 500), CGSize(width: 810, height: 543), CGSize(width: 843, height: 454)] {
+            XCTAssertFalse(ShellPreview.holds(loading, picture: CGSize(width: 1280, height: 632), within: screen))
+            XCTAssertFalse(ShellPreview.holds(loading, picture: CGSize(width: 3000, height: 1600), within: screen))
+            XCTAssertFalse(ShellPreview.holds(loading, picture: CGSize(width: 200, height: 150), within: screen))
+        }
+        XCTAssertFalse(ShellPreview.holds(CGSize(width: 1290, height: 675), picture: CGSize(width: 700, height: 900), within: screen))
+
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let preview = try String(contentsOf: root.appendingPathComponent("Sources/Hyperkit/ShellPreview.swift"), encoding: .utf8)
+        // Its files are in before it is ordered front.
+        let present = try XCTUnwrap(preview.range(of: "private func present(at index: Int, from webView: WKWebView) -> Bool"))
+        let body = preview[present.upperBound...]
+        let given = try XCTUnwrap(body.range(of: "panel.currentPreviewItemIndex = index"))
+        let shown = try XCTUnwrap(body.range(of: "panel.makeKeyAndOrderFront(nil)"))
+        XCTAssertLessThan(given.lowerBound, shown.lowerBound)
+    }
     #endif
 
     @MainActor

@@ -6,6 +6,13 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## 0.39
 
+- **0.39.4** A Mac Quick Look panel opens once, where it stays. It was put
+  on the screen before it had its files, so it stood empty at the frame it
+  had (on a run's first look, the corner of the screen) and then moved; and
+  Quick Look then showed its own loading size before the picture's. The
+  panel now has its files before it shows, and what it draws is kept clear
+  until it has the picture's size, at most a second and a half.
+
 - **0.39.3** On a Mac the pressed fill of a trailing column's view sits evenly
   inside the toolbar's glass, as far from its ends as from its top and bottom.
   It lay against the glass's leading edge when the first view was pressed, and

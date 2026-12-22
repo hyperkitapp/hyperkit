@@ -152,6 +152,15 @@ is built.
   given. To see the size Quick Look will choose, call its controller's
   `adjustedPanelFrame:ignoringCurrentFrame:` with `YES` in a throwaway
   host.
+- A Mac panel that "opens and then moves": log its frame every few
+  milliseconds and, for what is on the screen, `CGWindowListCopyWindowInfo`
+  (frame and alpha). A process can capture its own windows without Screen
+  Recording (`CGWindowListCreateImage`, found with `dlsym`): the panel's
+  chrome and title show, its picture does not. Ordered front before it has
+  its files, the panel says "No items selected" at the frame it had (the
+  screen's corner on a run's first look); then Quick Look shows its own
+  800 by 500 with a spinner, then the picture's size. `alphaValue` on the
+  panel does not hide it: Quick Look's opening fade sets the window's alpha.
 - To test looks under a bad link, serve solid-colour pictures (the page's
   at half brightness, the file at full) and read the middle pixel of a
   simulator screenshot: it says which picture is in view and whether its

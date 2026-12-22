@@ -59,6 +59,11 @@ final class ShellPreview: NSObject {
     private var items: [Item] = []
     /// The look this one takes the panel from, once it is up.
     private var replacing: ShellPreview?
+    /// While the panel is kept clear until Quick Look has placed it
+    /// (`hold`): what watches its frame, and what shows it.
+    private var placing: [NSObjectProtocol] = []
+    private var showing: Task<Void, Never>?
+    private weak var cleared: NSView?
     #endif
 
     private init(folder: URL, page: WKWebView) {
@@ -499,6 +504,7 @@ final class ShellPreview: NSObject {
         }
         if let closing { NotificationCenter.default.removeObserver(closing) }
         closing = nil
+        if cleared != nil || !placing.isEmpty, let panel = QLPreviewPanel.shared() { placed(panel) }
         if let chain, let window = chain.window, window.nextResponder === chain {
             window.nextResponder = chain.nextResponder
         }
@@ -941,7 +947,10 @@ extension ShellPreview: @preconcurrency QLPreviewPanelDataSource, QLPreviewPanel
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.close() }
         }
-        panel.makeKeyAndOrderFront(nil)
+        // The panel has its files before it shows. Shown first, it stood
+        // empty ("No items selected") at the frame it had, the corner of
+        // the screen on a run's first look, until they came (0.39.3 and
+        // earlier).
         panel.updateController()
         // Whoever the panel found, these are the files it was opened for.
         if panel.dataSource !== self {
@@ -950,7 +959,82 @@ extension ShellPreview: @preconcurrency QLPreviewPanelDataSource, QLPreviewPanel
         }
         panel.reloadData()
         panel.currentPreviewItemIndex = index
+        if !panel.isVisible { hold(panel, for: items.indices.contains(index) ? items[index].previewItemURL : nil) }
+        panel.makeKeyAndOrderFront(nil)
         return true
+    }
+
+    /// The longest the panel is kept clear for its picture (`hold`).
+    static var placeMost: Duration = .milliseconds(1500)
+
+    /// Quick Look opens its panel at its own size while it draws the
+    /// picture, a spinner in it, and then sizes it to the picture: from
+    /// the middle of the screen, or from where the panel was left, it grew
+    /// or shrank. What it draws is kept clear until the panel has the
+    /// picture's size (`holds`), so it shows once, where it stays; at most
+    /// for `placeMost`.
+    private func hold(_ panel: QLPreviewPanel, for file: URL?) {
+        guard let file, let picture = Self.pixelSize(of: file),
+              let frame = panel.contentView?.superview ?? panel.contentView else { return }
+        let fits = { [weak panel] () -> Bool in
+            guard let panel, let screen = panel.screen ?? NSScreen.main else { return false }
+            return Self.holds(panel.frame.size, picture: picture, within: screen.visibleFrame.size)
+        }
+        frame.alphaValue = 0
+        cleared = frame
+        // Quick Look puts it on the screen once it has something to draw,
+        // at that thing's size, and sizes it again for the picture.
+        let changes = [NSWindow.didChangeOcclusionStateNotification, NSWindow.didResizeNotification,
+                       NSWindow.didMoveNotification]
+        placing = changes.map { name in
+            NotificationCenter.default.addObserver(forName: name, object: panel, queue: .main) { [weak self, weak panel] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let panel, panel.occlusionState.contains(.visible), fits() else { return }
+                    self.placed(panel)
+                }
+            }
+        }
+        showing = Task { @MainActor [weak self, weak panel] in
+            try? await Task.sleep(for: Self.placeMost)
+            guard !Task.isCancelled, let self, let panel else { return }
+            self.placed(panel)
+        }
+    }
+
+    /// What the panel draws shows.
+    private func placed(_ panel: QLPreviewPanel) {
+        showing?.cancel()
+        showing = nil
+        for one in placing { NotificationCenter.default.removeObserver(one) }
+        placing = []
+        cleared?.alphaValue = 1
+        cleared = nil
+    }
+
+    /// Whether a panel of `size` is the one Quick Look gives a picture of
+    /// `picture` pixels: the picture at its size inside the panel's edges
+    /// (its bar and margins, no more than 40 by 80 points, and no narrower
+    /// than 440 for a small one), or scaled down to fit a screen of
+    /// `screen`. Its own size while it draws is not.
+    static func holds(_ size: CGSize, picture: CGSize, within screen: CGSize) -> Bool {
+        guard picture.width >= 1, picture.height >= 1 else { return false }
+        let edges = CGSize(width: 40, height: 80)
+        if size.width >= picture.width, size.height >= picture.height,
+           size.width <= max(picture.width + edges.width, 440), size.height <= picture.height + edges.height {
+            return true
+        }
+        // Scaled down: the same shape, filling the screen one way.
+        let low = max((size.width - edges.width) / picture.width, (size.height - edges.height) / picture.height)
+        let high = min(size.width / picture.width, size.height / picture.height, 1)
+        return low <= high && (size.width >= screen.width * 0.8 || size.height >= screen.height * 0.8)
+    }
+
+    static func pixelSize(of file: URL) -> CGSize? {
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int else { return nil }
+        return CGSize(width: width, height: height)
     }
 
     func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { items.count }
