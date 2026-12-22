@@ -3870,14 +3870,25 @@ final class ExtensionTests: XCTestCase {
     }
 
     /// A wide Mac window's split showed a push as a column of its own, and
-    /// a pop left the column standing over a root gone from the window: the
-    /// app stuck on the popped page until it was quit. The split's stack is
-    /// made again for every path.
-    func testASplitsStackIsMadeAgainForEveryPath() throws {
+    /// a pop left the column standing: the app stuck on the popped page.
+    /// Made again for every path (0.35.3), a pop to the root came out right
+    /// but a pop to a pushed screen did not, and the next ‹ went past it.
+    /// A Mac's split shows the top screen alone, with no stack, so what is
+    /// shown is the path's last screen whatever the path was before; an
+    /// iPad keeps its stack, made again for every path.
+    func testAMacSplitShowsTheTopScreenAndNoStack() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let stack = try String(contentsOf: root.appendingPathComponent("Sources/Hyperkit/ShellStack.swift"), encoding: .utf8)
-        XCTAssertTrue(stack.contains("stack.id(lane.path.map(ObjectIdentifier.init))"))
+        let source = try String(contentsOf: root.appendingPathComponent("Sources/Hyperkit/ShellStack.swift"), encoding: .utf8)
+        let start = try XCTUnwrap(source.range(of: "@ViewBuilder private var detail: some View {"))
+        let end = try XCTUnwrap(source.range(of: "@ViewBuilder private var split: some View {", range: start.upperBound..<source.endIndex))
+        let detail = String(source[start.upperBound..<end.lowerBound])
+        let mac = try XCTUnwrap(detail.components(separatedBy: "#else").first)
+        XCTAssertTrue(mac.contains("#if os(macOS)"))
+        XCTAssertTrue(mac.contains("lane.path.last ?? lane.root"))
+        XCTAssertTrue(mac.contains(".id(ObjectIdentifier(top))"))
+        XCTAssertFalse(mac.contains("NavigationStack") || mac.contains("stack"))
+        XCTAssertTrue(detail.contains("stack.id(lane.path.map(ObjectIdentifier.init))"))
     }
 
     /// The newest host of a web view takes it, and SwiftUI makes hosts it

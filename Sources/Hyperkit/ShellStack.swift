@@ -2578,6 +2578,28 @@ struct LaneView: View {
         }
     }
 
+    /// The main column of a split. On a Mac it is the top screen alone,
+    /// with no stack: a NavigationStack in a Mac split's detail shows a
+    /// push as a column of its own, and a pop left that column standing
+    /// over the screen beneath. Made again for every path (0.35.3), a pop
+    /// to the root came out right, but a pop to a screen that was itself
+    /// pushed did not: the popped page stayed, the ‹ still drawn, and the
+    /// next ‹ went past the screen that should have shown (macOS 26). The
+    /// stack drew nothing else on a Mac: its own ‹ is hidden for ours,
+    /// which pops the model's path. An iPad keeps the stack for its swipe.
+    @ViewBuilder private var detail: some View {
+        #if os(macOS)
+        let top = lane.path.last ?? lane.root
+        ShellScreenView(screen: top, fallbackColor: model.themeColor)
+            .id(ObjectIdentifier(top))
+            .modifier(ScreenChrome(screen: top, model: model, pushed: !lane.path.isEmpty, active: lane.id == model.visibleLaneID))
+        #else
+        // Made again whenever its path changes: a pop to the root left
+        // the popped column standing (0.35.3).
+        stack.id(lane.path.map(ObjectIdentifier.init))
+        #endif
+    }
+
     @ViewBuilder private var split: some View {
         // A wide window whose page declares its sidebar as a page of its
         // own: the platform's split, the sidebar a person can resize and
@@ -2592,13 +2614,7 @@ struct LaneView: View {
             } detail: {
                 // The page between the columns keeps room to be read: past
                 // this the window grows or a column gives way, never it.
-                // Made again whenever its path changes. In a split the stack
-                // shows a push as a column of its own, and a pop (the
-                // window's ‹, a sidebar row taking the main screen back to
-                // its root) emptied the path but left that column standing:
-                // the popped page stayed, over a root no longer in the
-                // window, until the app was quit (macOS 26).
-                stack.id(lane.path.map(ObjectIdentifier.init))
+                detail
                     .modifier(MainColumnFloor()).modifier(InspectorPane(lane: lane, model: model))
             }
             // Side by side at every width the split stands at: the page
@@ -3225,7 +3241,7 @@ struct ScreenChrome: ViewModifier {
                 #if os(macOS)
                 // A pushed screen's ‹, in place of the stack's own (see
                 // `body`): it pops what the stack would have, and ⌘[ is the
-                // same move from the Navigate menu.
+                // same move, as a browser's Back.
                 if pushed, !presented {
                     ToolbarItem(placement: .navigation) {
                         Button {
@@ -3233,6 +3249,7 @@ struct ScreenChrome: ViewModifier {
                         } label: {
                             Label("Back", systemImage: ShellIconMap.symbol(for: "back"))
                         }
+                        .keyboardShortcut("[", modifiers: .command)
                         .help("Back")
                     }
                 }

@@ -6,6 +6,12 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## 0.39
 
+- **0.39.2** Back in a wide Mac window shows the screen beneath every time.
+  The split's main column showed a pop to a screen that was itself pushed
+  as nothing: the popped page stayed, its ‹ still there, and the next ‹ went
+  past the screen that should have shown. A Mac's split now shows the top
+  screen alone, with no stack in it. ⌘[ goes back too.
+
 - **0.39.1** The view a trailing column shows is pressed in the toolbar by a
   soft fill in the bar's own ink, not the accent filled in: on is quiet, as
   a Mac's toolbar shows a control that is on.

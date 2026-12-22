@@ -62,6 +62,17 @@ is built.
 - A programmatic resize of the window (`setFrame`) skips its minimum size:
   check what gives way with the mouse.
 
+- A Mac split's main column showing a page the path no longer has (a ‹
+  that seems to do nothing, and the next ‹ goes two back): list the web
+  views in the window and each screen's superview chain. A screen whose
+  host has no superview while a popped one stands in a split column is
+  SwiftUI's stack, not the model. A NavigationStack in a Mac split's detail
+  showed pushes as columns; a fresh stack made with a non-empty path left
+  the popped column up. The model's path was right all along: check what
+  the window holds, not only the model. A throwaway Mac host can click the
+  toolbar's ‹ itself by posting mouse events at its item's view
+  (`NSWindow.sendEvent`), with no accessibility permission.
+
 ## Simulator traps
 
 - A launch argument such as `-someKey value` overrides the stored default of
