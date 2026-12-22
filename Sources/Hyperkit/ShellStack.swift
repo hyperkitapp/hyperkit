@@ -2926,8 +2926,25 @@ struct InspectorViewToggle: View {
     let view: ShellHeaderItem
     let font: Font
     let maxWidth: CGFloat
+    /// How many views share the group: the first and the last stand off
+    /// the glass's own ends.
+    let count: Int
 
     private var pressed: Bool { model.inspectorPresented && model.inspectorView(of: screen) == index }
+
+    /// The room between the pressed fill and the glass the group sits in.
+    /// A Mac's toolbar gives a plain item none at the ends of its group, so
+    /// the fill of the first view lay against the glass's leading edge
+    /// while it stood 6 points clear of its top and bottom. The ends get
+    /// that 6 here, so the fill sits evenly inside the glass whatever the
+    /// label's length.
+    private var endInset: CGFloat {
+        #if os(macOS)
+        6
+        #else
+        0
+        #endif
+    }
 
     var body: some View {
         // A button, not a toggle: a toggle's on is the accent, filled,
@@ -2950,7 +2967,9 @@ struct InspectorViewToggle: View {
             .background {
                 if pressed { Capsule().fill(Color.primary.opacity(0.1)) }
             }
-            .contentShape(Capsule())
+            .padding(.leading, index == 0 ? endInset : 0)
+            .padding(.trailing, index == count - 1 ? endInset : 0)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(pressed ? .isSelected : [])
@@ -3411,7 +3430,7 @@ struct ScreenChrome: ViewModifier {
                     ToolbarItemGroup(placement: .primaryAction) {
                         ForEach(Array(views.enumerated()), id: \.offset) { index, view in
                             InspectorViewToggle(model: model, screen: screen, index: index, view: view,
-                                                font: itemFont, maxWidth: wideBar ? 180 : 92)
+                                                font: itemFont, maxWidth: wideBar ? 180 : 92, count: views.count)
                         }
                     }
                     if !actions.isEmpty {

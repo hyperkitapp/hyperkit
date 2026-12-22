@@ -6,6 +6,11 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## 0.39
 
+- **0.39.3** On a Mac the pressed fill of a trailing column's view sits evenly
+  inside the toolbar's glass, as far from its ends as from its top and bottom.
+  It lay against the glass's leading edge when the first view was pressed, and
+  against its trailing edge for the last.
+
 - **0.39.2** Back in a wide Mac window shows the screen beneath every time.
   The split's main column showed a pop to a screen that was itself pushed
   as nothing: the popped page stayed, its ‹ still there, and the next ‹ went
