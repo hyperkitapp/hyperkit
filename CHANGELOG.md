@@ -4,6 +4,19 @@ Each release is a git tag. Newest first. The commit a tag points at has the
 long version. A release sets the same version in `elixir/mix.exs` and
 `elixir/package.json`; CI fails when they differ.
 
+## 0.41
+
+- **0.41.0** Less for each app to write.
+  - The app: a link off your origin opens in the system's browser without
+    `openExternally` being set (it did nothing). `ShellConfiguration.bundleBuild`
+    is the app's own build number, for `build`.
+  - The server: `Hyperkit.Shell.close/2` closes the sheet or screen a finished
+    LiveView is in, `open_outside/2` opens an https address, and `at_least?/2`
+    asks for a build. `hyperkit/shell` has `closePage`, `fromServer` and
+    `onMessage`, and `settle` brings back a page an iPad's keyboard panned out
+    of sight. `hyperkit/shell.css` hides what the app draws.
+  - Nothing on the wire changes.
+
 ## 0.40
 
 - **0.40.0** On a phone, a popover opened from the bar (the title's or a trailing

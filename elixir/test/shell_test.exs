@@ -69,6 +69,31 @@ defmodule Hyperkit.ShellTest do
     assert Shell.build(socket, "MyAppShell") == 14
   end
 
+  test "a finished page closes to a path of this site" do
+    pushed = fn socket -> socket.private.live_temp[:push_events] end
+    socket = %Phoenix.LiveView.Socket{private: %{live_temp: %{}}}
+    assert [["shell-close", %{to: "/"}]] = pushed.(Shell.close(socket))
+
+    assert [["shell-close", %{to: "/orders?new=1"}]] =
+             pushed.(Shell.close(socket, "/orders?new=1"))
+
+    for to <- ["https://elsewhere.test/", "//elsewhere.test", "javascript:alert(1)", nil] do
+      assert_raise ArgumentError, fn -> Shell.close(socket, to) end
+    end
+  end
+
+  test "only an https address is opened outside" do
+    socket = %Phoenix.LiveView.Socket{private: %{live_temp: %{}}}
+    opened = Shell.open_outside(socket, "https://elsewhere.test/in")
+
+    assert [["shell-open", %{url: "https://elsewhere.test/in"}]] =
+             opened.private.live_temp[:push_events]
+
+    assert_raise FunctionClauseError, fn ->
+      Shell.open_outside(socket, "http://elsewhere.test")
+    end
+  end
+
   test "a presentation is sent as the header the app reads, and only one it reads" do
     assert get_resp_header(Shell.put_present(conn(:get, "/"), :sheet), "x-shell-present") == [
              "sheet"

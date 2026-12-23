@@ -48,7 +48,7 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
     @Published public private(set) var loading = false
     /// The page's socket dropped and is on its way back (LiveView's
     /// page-loading reason "error"). An app reads it to look for another
-    /// way to its server when one stops answering (Loopyard does); the
+    /// way to its server when one stops answering; the
     /// shell draws nothing from it.
     @Published public private(set) var reconnecting = false
     /// A new document is on its way and has not reported: from the main

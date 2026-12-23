@@ -38,8 +38,18 @@ public struct ShellConfiguration {
 
     /// How `.external` under `.systemBrowser` actually opens — injected so
     /// the package model never touches UIApplication directly (testability +
-    /// the macOS build). Default set by the app (UIApplication.shared.open).
-    public var openExternally: (URL) -> Void = { _ in }
+    /// the macOS build). By default the system opens it: the person's
+    /// browser, or the app that takes the link. Before 0.41.0 the default
+    /// did nothing, and every app set this.
+    public var openExternally: (URL) -> Void = { url in
+        Task { @MainActor in
+            #if os(macOS)
+            NSWorkspace.shared.open(url)
+            #else
+            UIApplication.shared.open(url)
+            #endif
+        }
+    }
 
     /// How the app opens another window: for a same-origin link asked for
     /// in a new window (Command-click, a middle click: a `main` window at
@@ -88,8 +98,17 @@ public struct ShellConfiguration {
     /// still serves (`X-Shell-Minimum-Build`, design doc "Compatibility").
     /// Below that line a screen shows the update card instead of a page it
     /// cannot work. Zero is a build that says nothing (a local Debug run)
-    /// and is never outdated.
+    /// and is never outdated. `bundleBuild` is the app's own.
     public var build: Int = 0
+
+    /// The build number in the app's Info.plist (`CFBundleVersion`), for
+    /// `build`. Zero when it is not a whole number (`1.2.3`), which says
+    /// nothing.
+    public static var bundleBuild: Int { build(from: Bundle.main.infoDictionary) }
+
+    static func build(from info: [String: Any]?) -> Int {
+        (info?["CFBundleVersion"] as? String).flatMap { Int($0) } ?? 0
+    }
 
     /// How the app answers an HTTP authentication challenge (Basic or
     /// Digest, a staging site behind a password) from its own origin: with

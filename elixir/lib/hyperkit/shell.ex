@@ -62,13 +62,33 @@ defmodule Hyperkit.Shell do
       iex> Hyperkit.Shell.build("Mozilla/5.0 (Macintosh) Safari/605.1.15", "MyAppShell")
       nil
 
-  A build is compared, never matched exactly: `(Hyperkit.Shell.build(conn) || 0) > 24`.
+  A build is compared, never matched exactly: `at_least?/3`.
   """
   @spec build(Plug.Conn.t() | struct() | String.t() | nil, String.t() | nil) :: integer() | nil
   def build(conn_or_socket, product \\ nil) do
     case scan(conn_or_socket, product) do
       [build | _] when build != "" -> String.to_integer(build)
       _ -> nil
+    end
+  end
+
+  @doc """
+  Whether this is the app, at this build or a later one: for something an
+  older build has not got. False in a browser.
+
+      iex> Hyperkit.Shell.at_least?("Mozilla/5.0 (iPhone) MyAppShell/14", 14, "MyAppShell")
+      true
+      iex> Hyperkit.Shell.at_least?("Mozilla/5.0 (iPhone) MyAppShell/14", 15, "MyAppShell")
+      false
+      iex> Hyperkit.Shell.at_least?("Mozilla/5.0 (Macintosh) Safari/605.1.15", 1, "MyAppShell")
+      false
+  """
+  @spec at_least?(Plug.Conn.t() | struct() | String.t() | nil, integer(), String.t() | nil) ::
+          boolean()
+  def at_least?(conn_or_socket, build, product \\ nil) when is_integer(build) do
+    case build(conn_or_socket, product) do
+      nil -> false
+      this -> this >= build
     end
   end
 
@@ -85,6 +105,38 @@ defmodule Hyperkit.Shell do
   if Code.ensure_loaded?(Phoenix.LiveView) do
     def user_agent(%Phoenix.LiveView.Socket{} = socket),
       do: Phoenix.LiveView.get_connect_info(socket, :user_agent)
+
+    @doc """
+    This page is finished: the app closes whatever holds it (a sheet, a
+    popover, the screen pushed for it, its own window). With nothing to
+    close, and in a browser, the page goes to `to`.
+
+        {:noreply, Hyperkit.Shell.close(socket, ~p"/orders")}
+
+    The page hears it once `fromServer()` of `hyperkit/shell` has been called
+    in app.js. `to` is a path of this site; anything else raises.
+    """
+    @spec close(Phoenix.LiveView.Socket.t(), String.t()) :: Phoenix.LiveView.Socket.t()
+    def close(socket, to \\ "/")
+
+    def close(%Phoenix.LiveView.Socket{}, "//" <> _ = to), do: not_a_path!(to)
+
+    def close(%Phoenix.LiveView.Socket{} = socket, "/" <> _ = to),
+      do: Phoenix.LiveView.push_event(socket, "shell-close", %{to: to})
+
+    def close(%Phoenix.LiveView.Socket{}, to), do: not_a_path!(to)
+
+    defp not_a_path!(to),
+      do: raise(ArgumentError, "a page closes to a path of this site, got: #{inspect(to)}")
+
+    @doc """
+    Opens an https address outside: the system's browser from the app, a new
+    tab from a browser (which may block one nobody clicked for). Heard as
+    `close/2` is.
+    """
+    @spec open_outside(Phoenix.LiveView.Socket.t(), String.t()) :: Phoenix.LiveView.Socket.t()
+    def open_outside(%Phoenix.LiveView.Socket{} = socket, "https://" <> _ = url),
+      do: Phoenix.LiveView.push_event(socket, "shell-open", %{url: url})
   end
 
   # The values the app reads from `X-Shell-Present` (the protocol's "How a

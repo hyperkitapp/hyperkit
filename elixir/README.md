@@ -20,8 +20,8 @@ rather than markup:
 
 The app's extensions (docs/extensions.md) each have a module for the page,
 shipped here and exported by name from `package.json`: `hyperkit/dictation`,
-`hyperkit/dictation.css`, `hyperkit/mic_picker`, `hyperkit/purchases` and
-`hyperkit/shell`. Import one by that name:
+`hyperkit/dictation.css`, `hyperkit/mic_picker`, `hyperkit/purchases`,
+`hyperkit/shell` and `hyperkit/shell.css`. Import one by that name:
 
 ```js
 import {dictate} from "hyperkit/dictation"
@@ -56,6 +56,27 @@ Beside them, `priv/static/shell.js` has the small pieces every page in the
 shell ends up needing: `settle({page, pinned})` puts back a page that fills
 its window after WebKit moved it for the keyboard, and `openOutside(url)`
 opens an https address in the system's browser (a new tab in a browser).
+`closePage(to)` closes the sheet, popover, screen or window the page is in, or
+goes to `to` where nothing holds it. `onMessage(name, heard)` hears one message
+on the bus between a window's panes, the last one said included.
+
+A LiveView can say the first two itself, once app.js has called `fromServer()`:
+
+```js
+import {fromServer} from "hyperkit/shell"
+fromServer()
+```
+
+```elixir
+Hyperkit.Shell.close(socket, ~p"/orders")          # saved: the sheet closes
+Hyperkit.Shell.open_outside(socket, sign_in_url)   # an https address
+```
+
+`hyperkit/shell.css` is the CSS every app writes: your header hidden where the
+app draws its bar, your tabs under a phone's tab bar, your columns where a wide
+window draws panes, a sidebar's page clear. Import it before your own styles.
+A browser sets none of its classes.
+
 `dictation.js` also exports `keepListening` (for LiveView's
 `onBeforeElUpdated`), `saidSince` (for a page that keeps words said after it
 went) and `sharesMicrophone`.
@@ -81,7 +102,7 @@ yours that says where to get the app. Without `app`, nothing shows.
 ```elixir
 def deps do
   [
-    {:hyperkit, github: "hyperkitapp/hyperkit", sparse: "elixir", tag: "0.39.4"}
+    {:hyperkit, github: "hyperkitapp/hyperkit", sparse: "elixir", tag: "0.41.0"}
   ]
 end
 ```
@@ -116,12 +137,13 @@ or pass it to each call. With neither, it is `"Hyperkit"`, the Swift default.
 ```elixir
 Hyperkit.Shell.app?(conn)                  # true in the app's web views
 Hyperkit.Shell.build(conn)                 # 14, or nil in a browser
+Hyperkit.Shell.at_least?(conn, 14)         # true from build 14 on; false in a browser
 Hyperkit.Shell.app?(conn, "OtherShell")    # another product
 Hyperkit.Shell.app?(user_agent_string)     # a string works too
 ```
 
 Use it to leave something out of the app's pages, or to give a newer build
-something an older one draws wrong: `(Hyperkit.Shell.build(socket) || 0) > 24`.
+something an older one draws wrong: `Hyperkit.Shell.at_least?(socket, 25)`.
 Do not use it to decide whether to send declarations; send them always.
 
 **A LiveView** asks with its socket, in `mount/3`, the only place LiveView gives

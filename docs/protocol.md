@@ -1070,7 +1070,7 @@ framework dispatches them from a few lines of JavaScript.
 | `phx:navigate` | `{ href, patch, pop }` | the URL changed in place, and the script reads the page again. `patch: true` means the same page updated; `false` means a new page replaced it, and the `shell:present` and `shell:sheet` metas are dropped (below). `pop: true` for back and forward. Of `detail`, only `patch` is read today: the URL is read from the document. |
 | `phx:page-loading-start` | `{ kind }` | a round trip started. Heard from the document's start, so a page whose own scripts begin its first connection before the document ends is heard too. Nothing is drawn for it: a window's first page and a root loading off screen are not shown until the round trip stops (up to their limit, below), and `kind: "redirect"` hides a popover whose flow lands until the next page reports. |
 | `phx:page-loading-stop` | none | it finished. The script reads the page again a moment later and reports it, and the screen is not counted as drawn until that report is in: what the page declares once connected (a header item it no longer has) is what is first shown. |
-| `phx:shell-action` | `{ name }` | run a native action the app registered under `name` |
+| `phx:shell-action` | `{ name }` | reserved for native actions. The app hears it and has none today, so every `name` does nothing |
 
 The names carry LiveView's `phx:` prefix because that is where they came from.
 They are the protocol's names now, whatever the server.
@@ -1466,8 +1466,7 @@ showed nothing, so a button that asks before it acts (Rails' and Phoenix's
 
 Supported, and what Hyperkit is tested against. Nothing to add beyond the
 markup: LiveView fires all four events and keeps its socket at
-`window.liveSocket` in a generated app. Use `push_event(socket, "shell-action",
-%{name: "..."})` for a native action. See the [guide](../README.md).
+`window.liveSocket` in a generated app. See the [guide](../README.md).
 
 The [Elixir package](../elixir/README.md) in this repository does the server's
 few parts that are code: `Hyperkit.Shell.app?/2` and `build/2` read section 2's
@@ -1477,7 +1476,10 @@ endpoint's `connect_info`), `Hyperkit.Probe.Plug` takes and keeps the reports of
 as function components (`<.shell_tabs>`, `<.shell_header>`, `<.shell_menu>`,
 `<.shell_sidebar>`), `Hyperkit.Shell.put_present/2` and `put_minimum_build/2`
 send its headers, and `Hyperkit.Images` serves pictures at the size they are
-shown. None of it is needed to speak the protocol.
+shown. `Hyperkit.Shell.close/2` ends a page from the server: its page module
+clicks a link that says `data-shell="dismiss"`, so an app of any build that
+reads that word closes what holds the page, and a browser follows the link.
+`hyperkit/shell.css` is the hiding that section 2 and "Panes" ask for. None of it is needed to speak the protocol.
 
 ### Rails
 

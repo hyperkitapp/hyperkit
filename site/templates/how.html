@@ -30,10 +30,27 @@
   </div>
 </section>
 
-<!-- §2. The two roads a declaration travels, drawn. -->
-<section class="section" aria-labelledby="tr-title">
+<section class="section" id="where" aria-labelledby="where-title">
   <header class="section-head">
     <p class="num">§2</p>
+    <h2 id="where-title">Three places for code</h2>
+    <p>Ask in this order. Most work stops at the first.</p>
+  </header>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Where</th><th>What it holds</th><th>A grocery app</th></tr></thead>
+      <tbody>
+        <tr><td>Your web app</td><td>What each page is and how it opens. Shipping it is a deploy.</td><td>The tabs, the basket's title, checkout as a sheet, closing it once the order is placed</td></tr>
+        <tr><td>Your native app</td><td>What only your product wants and only a device can do.</td><td>The shop's address, its icon, sign-in with Google, links that start with the shop's own scheme</td></tr>
+        <tr><td>Hyperkit</td><td>What every app like it would otherwise write.</td><td>The bar, the sheet itself, panes on an iPad, the keyboard, opening a courier's site outside</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+<!-- §3. The two roads a declaration travels, drawn. -->
+<section class="section" aria-labelledby="tr-title">
+  <header class="section-head">
+    <p class="num">§3</p>
     <h2 id="tr-title">One vocabulary, two transports</h2>
     <p>A LiveView patch never touches HTTP, and a 403 raised in a plug never reaches a template, so neither channel covers the whole app alone. Headers answer how a response is presented, before it renders. The DOM answers what chrome a screen has, after every patch.</p>
   </header>
@@ -46,7 +63,7 @@
 <!-- §3. The whole contract, in one table, because it is that small. -->
 <section class="section" id="vocabulary" aria-labelledby="vocab-title">
   <header class="section-head">
-    <p class="num">§3</p>
+    <p class="num">§4</p>
     <h2 id="vocab-title">The whole vocabulary</h2>
     <p>Every declaration is something a browser ignores, so the same page works in Safari with nothing native around it.</p>
   </header>
@@ -91,7 +108,7 @@
 <!-- What the vocabulary draws: each feature has a page of its own. -->
 <section class="section" aria-labelledby="see-title">
   <header class="section-head">
-    <p class="num">§4</p>
+    <p class="num">§5</p>
     <h2 id="see-title">What it draws</h2>
     <p>Each part of the vocabulary has a page of its own, told through the same grocery delivery app: <a href="{{base}}features/the-bar/">the bar</a>, <a href="{{base}}features/tabs/">tabs</a>, <a href="{{base}}features/presentations/">sheets, popovers and windows</a>, <a href="{{base}}features/press-and-hold/">previews</a>, <a href="{{base}}features/warm-screens/">warm screens</a>, <a href="{{base}}features/panes/">panes</a>, <a href="{{base}}features/pictures-and-files/">pictures and files</a>, <a href="{{base}}features/dictation/">dictation</a> and <a href="{{base}}features/purchases/">purchases</a>.</p>
   </header>
@@ -101,7 +118,7 @@
      look for first. -->
 <section class="section" aria-labelledby="fail-title">
   <header class="section-head">
-    <p class="num">§5</p>
+    <p class="num">§6</p>
     <h2 id="fail-title">When it goes wrong, it is a browser</h2>
   </header>
   <ul class="facts">
@@ -115,7 +132,7 @@
 <!-- Extensions: what the app adds to HTML that a browser cannot do. -->
 <section class="section" id="extensions" aria-labelledby="ext-title">
   <header class="section-head">
-    <p class="num">§6</p>
+    <p class="num">§7</p>
     <h2 id="ext-title">Extensions</h2>
     <p>Some things a browser cannot do, or cannot do well, on the device. An extension adds one to HTML the way a browser adds a feature: an object on <code>window</code> that a page looks for, and nothing at all where the app cannot offer it.</p>
   </header>
