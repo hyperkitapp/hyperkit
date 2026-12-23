@@ -140,13 +140,12 @@ enum ShellWalker {
     /// Waits for what a step opened to be on screen, so a slow machine takes
     /// longer and does not take another picture. Says so when it never is.
     private static func arrive(_ model: ShellStackModel) async {
-        // The load a step starts is seen a moment after it.
-        try? await Task.sleep(for: .milliseconds(100))
         let there = await become {
             draw(model.top.webView)
-            return model.top.settled
+            // Settled before its load has begun is the page it leaves.
+            return model.top.committedSinceLoad && model.top.settled
         }
-        guard there else { return say("still loading: \(model.top.requestedURL?.path ?? "-")") }
+        guard there else { return say("still loading: \(model.top.requestedURL?.path ?? "-")\(model.top.loadFailure == nil ? "" : " (failed)")") }
         await model.top.drawn(within: ShellStackModel.arrivalLimit)
     }
 

@@ -470,7 +470,7 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
     /// trying underneath, a late commit clears the card, and a real
     /// error upgrades the message.
     private var loadWatchdog: Task<Void, Never>?
-    private var committedSinceLoad = false
+    private(set) var committedSinceLoad = false
     var firstReportLimit: Duration = .seconds(8)
     private var reportTimedOut = false
 
