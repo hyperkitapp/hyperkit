@@ -1464,21 +1464,25 @@ final class LoadingAndWakeTests: XCTestCase {
     /// that is slow to come: a page a network away waited out the whole
     /// limit, every time.
     func testAReadyPageWaitsForItsConnectionOnlyBriefly() async {
-        let limits = (ShellStackModel.arrivalLimit, ShellStackModel.connectionLimit)
-        ShellStackModel.arrivalLimit = .seconds(30)
+        let limit = ShellStackModel.connectionLimit
         ShellStackModel.connectionLimit = .milliseconds(50)
-        defer { (ShellStackModel.arrivalLimit, ShellStackModel.connectionLimit) = limits }
+        defer { ShellStackModel.connectionLimit = limit }
+        // Never asked to load: a name that does not resolve is a failure,
+        // which is shown at once, and how soon it fails is the machine's.
         let screen = ShellScreen(origin: URL(string: "https://x.test")!)
-        screen.load(URL(string: "https://x.test/")!)
-        screen.webView(screen.webView, didStartProvisionalNavigation: nil)
-        screen.webView(screen.webView, didCommit: nil)
         screen.receive(["kind": "loading", "on": true, "reason": "initial"])
+        var drawn = false
+        let wait = Task { @MainActor in
+            await screen.drawn(within: .seconds(30))
+            drawn = true
+        }
         try? await Task.sleep(for: .milliseconds(200))
-        XCTAssertFalse(screen.arrived, "nothing declared yet: the bar cannot be drawn")
+        XCTAssertFalse(drawn, "nothing declared yet: the bar cannot be drawn")
         screen.receive(["kind": "state", "url": "https://x.test/", "values": [:], "tabs": [], "header": NSNull()])
-        let shown = await eventually(.seconds(5)) { screen.arrived }
+        let shown = await eventually(.seconds(5)) { drawn }
         XCTAssertTrue(shown)
         XCTAssertFalse(screen.settled, "shown while still connecting")
+        wait.cancel()
         screen.stop()
     }
 
@@ -2975,6 +2979,36 @@ final class OpenWindowTests: XCTestCase {
         mainWindow.orderOut(nil)
         page.stop(); main.stop()
     }
+
+    /// Every tab lives on in the one window: the one in view names it. A
+    /// tab left behind kept its own title there.
+    func testAMacWindowIsTitledByTheTabInView() async throws {
+        let model = ShellStackModel(origin: URL(string: "https://titled.test")!)
+        func page(_ path: String, _ title: String) -> [String: Any] {
+            ["kind": "state", "url": "https://titled.test" + path, "values": ["title": title], "tabs": hubTabs, "header": NSNull()]
+        }
+        model.root.receive(page("/", "First"))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let hosted = NSHostingController(rootView: ShellStack(model: model))
+        hosted.sceneBridgingOptions = [.title, .toolbars]
+        window.contentViewController = hosted
+        window.orderFront(nil)
+        defer { window.orderOut(nil); model.stop() }
+        let first = await eventually(.seconds(5)) { window.title == "First" }
+        XCTAssertTrue(first, window.title)
+        let other = try XCTUnwrap(model.lineageTabs.first { !$0.active })
+        model.activateTab(other.id)
+        let path = try XCTUnwrap(other.root ?? other.href)
+        model.visible.root.receive(page(path, "Second"))
+        // The tab left behind says something new: still not the window's.
+        model.lanes[0].root.receive(page("/", "First again"))
+        let second = await eventually(.seconds(5)) { window.title == "Second" }
+        XCTAssertTrue(second, window.title)
+        model.activateTab(try XCTUnwrap(model.lanes[0].boundTab))
+        let back = await eventually(.seconds(5)) { window.title == "First again" }
+        XCTAssertTrue(back, window.title)
+    }
     #endif
 
     func testWithNoHookACommandClickOpensAsAPlainOne() {
@@ -3681,6 +3715,19 @@ final class ExtensionTests: XCTestCase {
         model.root.receive(["kind": "navigate", "href": "https://x.test/a/b", "present": "push"])
         let pushed = try XCTUnwrap(model.visible.path.last)
         XCTAssertNotNil(pushed.extension(Own.self), "a pushed screen has it too")
+    }
+
+    func testAWalkIsReadInOrderAndStaysOnTheOrigin() {
+        var unknown: [String] = []
+        let steps = ShellWalk.steps(
+            "open:/threads?a=1:2; wait:1.5; tap: New thread ;item:more;tab:tools;back; size:1280x820; appearance:dark; shot:/tmp/a.png; report; fly:up; wait:soon; tap:",
+            unknown: { unknown.append($0) })
+        XCTAssertEqual(steps, [.open("/threads?a=1:2"), .wait(1.5), .tap("New thread"), .item("more"), .tab("tools"), .back,
+                               .size(1280, 820), .appearance(dark: true), .shot("/tmp/a.png"), .report])
+        XCTAssertEqual(unknown, ["fly:up", "wait:soon", "tap:"], "what it does not know is said, and passed over")
+        let origin = URL(string: "https://x.test")!
+        XCTAssertEqual(ShellWalk.page("/a/b", on: origin)?.absoluteString, "https://x.test/a/b")
+        XCTAssertNil(ShellWalk.page("https://other.test/a", on: origin), "never another site")
     }
 
     func testTheCoreNamesNoExtension() throws {

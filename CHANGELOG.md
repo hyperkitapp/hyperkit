@@ -4,6 +4,16 @@ Each release is a git tag. Newest first. The commit a tag points at has the
 long version. A release sets the same version in `elixir/mix.exs` and
 `elixir/package.json`; CI fails when they differ.
 
+## 0.43
+
+- **0.43.0** A Mac window is titled by the tab in view. Every tab lives on in
+  the one window, and one left behind could keep its own title there.
+- `shellWalk` drives a debug build from its launch line: open a page, press
+  something, change tab, size the window, take a picture, say what the bar
+  holds. For a script or an agent; an app no longer writes its own. A release
+  build never reads it.
+- Nothing on the wire changes.
+
 ## 0.42
 
 - **0.42.0** An app can add extensions of its own:

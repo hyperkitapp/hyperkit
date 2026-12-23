@@ -3235,7 +3235,15 @@ struct ScreenChrome: ViewModifier {
             // Nothing in the bar for a load or a dropped socket, ever: no
             // spinner and no
             // "Reconnecting…" in the title's place. The page's own reconnect pill is the one word on it.
+            #if os(macOS)
+            // The screen in view alone titles the window: the lanes out of
+            // view live on in the same window, and one of them named it
+            // (Tools open under the title "Settings"). Behind the page, so
+            // coming and going leaves the page itself as it is.
+            .background { if active { Color.clear.navigationTitle(title) } }
+            #else
             .navigationTitle(title)
+            #endif
             // The divider under the bar, as a Mac window's title bar has it:
             // none at the page's top, drawn once content scrolls under
             // (the page reports its edge; the shell cannot see inside a
