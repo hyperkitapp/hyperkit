@@ -704,6 +704,15 @@ public final class ShellStackModel: ObservableObject {
     /// you at its edge.
     public var sectionTabs: [ShellTab] { lineageTabs.filter { !$0.isAccount } }
 
+    /// Whether a wide window's bar has the section switch in its middle.
+    func sectionSwitchShown(presented: Bool) -> Bool {
+        wideLayout && !presented && sectionTabs.count > 1
+    }
+
+    /// Whether an iPad's bar is told to drop its own title. Never while the
+    /// switch is shown: UIKit drops the bar's whole middle with the title.
+    func barTitleRemoved(presented: Bool) -> Bool { !sectionSwitchShown(presented: presented) }
+
     /// The tab that is you (`data-shell-account`, or the legacy id
     /// `account`), which stands apart from the sections.
     public var accountTab: ShellTab? { lineageTabs.first(where: \.isAccount) }
@@ -3065,6 +3074,9 @@ struct ScreenChrome: ViewModifier {
     /// names.
     private var titleLeads: Bool { wideBar }
 
+    /// Whether the bar's middle is the section switch.
+    private var switchShown: Bool { model.sectionSwitchShown(presented: presented) }
+
     /// Where a sheet's ✕ stands: a Mac sheet's toolbar drops a
     /// `.primaryAction` item (the app's own report counted one item, the
     /// title, with the close declared), and keeps a cancellation action.
@@ -3233,8 +3245,10 @@ struct ScreenChrome: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             // A wide window's title is the leading item above, in the app's
             // face; the bar drew its own in the middle too (an iPad's bar had
-            // the name twice, 2026-12-12).
-            .toolbar(removing: titleLeads ? .title : nil)
+            // the name twice, 2026-12-12). Not with the section switch in the
+            // middle: it already stands where the bar's title would, and
+            // removing the title takes the whole middle, the switch with it.
+            .toolbar(removing: titleLeads && model.barTitleRemoved(presented: presented) ? .title : nil)
 .toolbar(barShown ? .visible : .hidden, for: .navigationBar)
             #else
             .toolbar(barShown ? .visible : .hidden, for: .windowToolbar)
@@ -3344,7 +3358,7 @@ struct ScreenChrome: ViewModifier {
                 // segmented control, the lit one the section in view. A
                 // group of bordered toggles was tried first and was not
                 // glass.
-                if model.wideLayout, !presented, model.sectionTabs.count > 1 {
+                if switchShown {
                     ToolbarItem(placement: .principal) {
                         #if os(macOS)
                         // AppKit's own segmented control: SwiftUI's draws a

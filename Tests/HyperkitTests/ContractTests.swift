@@ -2444,6 +2444,21 @@ final class TabsHiddenTests: XCTestCase {
         XCTAssertEqual(model.sectionTabs.count, 2, "the toolbar's section switch stays")
     }
 
+    /// An iPad's bar told to remove its title removes its middle too, and
+    /// the section switch stood there: no way to another section.
+    func testAnIPadsBarKeepsItsMiddleForTheSectionSwitch() {
+        let model = ShellStackModel(origin: origin)
+        model.wideLayout = true
+        XCTAssertTrue(model.barTitleRemoved(presented: false), "no switch: the title is drawn once, at the leading edge")
+        model.root.receive(["kind": "state", "url": "https://x.test/users/2", "values": [:], "tabs": hubTabs, "header": NSNull()])
+        XCTAssertTrue(model.sectionSwitchShown(presented: false))
+        XCTAssertFalse(model.barTitleRemoved(presented: false), "the switch keeps the middle")
+        XCTAssertFalse(model.sectionSwitchShown(presented: true), "a sheet has no switch")
+        XCTAssertTrue(model.barTitleRemoved(presented: true))
+        model.wideLayout = false
+        XCTAssertFalse(model.sectionSwitchShown(presented: false), "a phone has its bar")
+    }
+
     func testAStateWithoutTheKeyShowsTheBar() throws {
         let json = #"{"url":"https://x.test/","values":{},"tabs":[]}"#
         XCTAssertFalse(try JSONDecoder().decode(ShellState.self, from: Data(json.utf8)).tabsHidden)

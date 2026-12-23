@@ -6,6 +6,9 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## 0.41
 
+- **0.41.1** On an iPad the section switch is back in the middle of the
+  toolbar. 0.35.6 took it away with the bar's second title, which left no
+  way to another section from a wide window.
 - **0.41.0** Less for each app to write.
   - The app: a link off your origin opens in the system's browser without
     `openExternally` being set (it did nothing). `ShellConfiguration.bundleBuild`

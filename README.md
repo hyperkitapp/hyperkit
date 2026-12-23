@@ -31,7 +31,7 @@ and in a browser.
 ## Install
 
 ```swift
-.package(url: "https://github.com/hyperkitapp/hyperkit", from: "0.41.0")
+.package(url: "https://github.com/hyperkitapp/hyperkit", from: "0.41.1")
 ```
 
 ## The app
