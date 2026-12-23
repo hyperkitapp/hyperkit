@@ -31,7 +31,7 @@ and in a browser.
 ## Install
 
 ```swift
-.package(url: "https://github.com/hyperkitapp/hyperkit", from: "0.41.0")
+.package(url: "https://github.com/hyperkitapp/hyperkit", from: "0.42.0")
 ```
 
 ## The app
@@ -265,8 +265,9 @@ There are three places, and most work is in the first.
 
 Ask in that order. If a page can say it, it goes in the page, and shipping it
 is a deploy. If it needs the device and only your product wants it, it goes in
-your app, as an interceptor: the page has a link, and `configuration.interceptors`
-says what your app does with it. If a second app would want it unchanged, it
+your app: as an interceptor when the page has a link and your app acts on it
+(`configuration.interceptors`), or as [an extension of your own](docs/extensions.md#an-apps-own)
+when the page asks and is answered (`configuration.extensions`). If a second app would want it unchanged, it
 belongs here: in the core when every app would, as an
 [extension](docs/extensions.md) when some would. Open an issue.
 

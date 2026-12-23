@@ -61,14 +61,18 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
     /// document has reported and nothing is on its way (for a page with a
     /// loading lifecycle, its first connection is up), for a few frames
     /// running, so what it does as it connects (scrolling to its place) is
-    /// done too.
+    /// done too. A page that has reported waits for its connection no
+    /// longer than `ShellStackModel.connectionLimit`.
     public func drawn(within limit: Duration) async {
         let clock = ContinuousClock()
         let end = clock.now + limit
         var quiet = 0
+        var reported: ContinuousClock.Instant?
         // A page that has failed has its failure to show, now.
         while !Task.isCancelled, clock.now < end, quiet < 6, loadFailure == nil {
             quiet = settled ? quiet + 1 : 0
+            if state == nil || documentPending { reported = nil } else if reported == nil { reported = clock.now }
+            if let reported, !settled, clock.now >= reported + ShellStackModel.connectionLimit { return }
             // A frame's time, kept: what is waited on is `settled` holding
             // for six frames running, and no one signal says that; `limit`
             // bounds the whole wait.
@@ -305,10 +309,6 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
 
     /// One of this screen's extensions, by its type.
     public func `extension`<E: ShellExtension>(_ type: E.Type) -> E? { extensions[E.kind] as? E }
-
-    /// Speech to text for the page (protocol: "Dictation"), where the app
-    /// can use the microphone.
-    var dictation: ShellDictation? { `extension`(ShellDictation.self) }
 
     /// A screen made ahead of being shown: a link's finger-down head start,
     /// a held link's preview, a warm destination waiting off screen. Its
@@ -869,16 +869,15 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
     /// LiveSocket; the document stays warm. Resume reconnects → LiveView
     /// rejoins → fresh render, so staleness is structurally impossible.
     public func setSuspended(_ suspended: Bool) {
-        setSuspended(suspended, keepsDictation: false)
+        setSuspended(suspended, wholeApp: false)
     }
 
-    /// `keepsDictation`: the whole app is going to the background or coming
-    /// back, not this screen in or out of view. Dictation is never ended by
-    /// a screen going out of view: it follows the person to the next screen,
-    /// whose page takes it (`ShellDictation.claim`). A screen coming back
-    /// into view tells its page, which may take it.
-    func setSuspended(_ suspended: Bool, keepsDictation: Bool) {
-        if !suspended, !keepsDictation { extensionsShown() }
+    /// `wholeApp`: the whole app is going to the background or coming back,
+    /// not this screen in or out of view. Only a screen coming back into
+    /// view is told to its extensions, which may take up what went on while
+    /// it was away.
+    func setSuspended(_ suspended: Bool, wholeApp: Bool) {
+        if !suspended, !wholeApp { extensionsShown() }
         let js = suspended
             ? "window.liveSocket && window.liveSocket.disconnect()"
             : "window.liveSocket && window.liveSocket.connect()"
@@ -888,12 +887,6 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
     /// The page's screen is in view again: each extension is told.
     func extensionsShown() {
         for ext in extensions.values { ext.shown() }
-    }
-
-    /// Stops a dictation this screen's page started, keeping what it heard.
-    public func endDictation() {
-        guard let dictation else { return }
-        Task { await dictation.stop(reason: "hidden") }
     }
 
     /// One bridge message, as the script sink hands it over (internal so

@@ -4,8 +4,22 @@ Each release is a git tag. Newest first. The commit a tag points at has the
 long version. A release sets the same version in `elixir/mix.exs` and
 `elixir/package.json`; CI fails when they differ.
 
+## 0.42
+
+- **0.42.0** An app can add extensions of its own:
+  `configuration.extensions`. What only one product wants to give its pages
+  lives in that product's repository, and is offered beside dictation and
+  purchases. Its `kind` has a hyphen in it. Nothing on the wire changes.
+- A page is on screen sooner. Since 0.38.2 one that was ready was held until
+  its live connection was up, for as long as 0.9s, which a page a network
+  away used in full every time. It now waits 0.2s for that at most
+  (`ShellStackModel.connectionLimit`).
+
 ## 0.41
 
+- **0.41.1** On an iPad the section switch is back in the middle of the
+  toolbar. 0.35.6 took it away with the bar's second title, which left no
+  way to another section from a wide window.
 - **0.41.0** Less for each app to write.
   - The app: a link off your origin opens in the system's browser without
     `openExternally` being set (it did nothing). `ShellConfiguration.bundleBuild`

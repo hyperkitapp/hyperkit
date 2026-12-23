@@ -860,7 +860,7 @@ final class SheetCompletionTests: XCTestCase {
         XCTAssertEqual(model.drawerLaneID, account.id, "the drawer stays while the page loads")
         XCTAssertEqual(waiting.root.requestedURL?.path, "/users/1", "and so does the root")
         XCTAssertEqual(waiting.arriving?.requestedURL?.path, "/users/2/workspaces")
-        try await Task.sleep(for: .milliseconds(300))
+        _ = await eventually(.seconds(10)) { model.drawerLaneID == nil }
         XCTAssertNil(model.drawerLaneID)
         let after = model.lanes.first(where: { $0.id == account.id })!
         XCTAssertEqual(after.root.requestedURL?.path, "/users/2/workspaces", "the main screen took the link")
@@ -1458,6 +1458,32 @@ final class LoadingAndWakeTests: XCTestCase {
         again.retry()
         XCTAssertFalse(again.arrived)
         again.stop()
+    }
+
+    /// A page that has said what it declares is not held for a connection
+    /// that is slow to come: a page a network away waited out the whole
+    /// limit, every time.
+    func testAReadyPageWaitsForItsConnectionOnlyBriefly() async {
+        let limit = ShellStackModel.connectionLimit
+        ShellStackModel.connectionLimit = .milliseconds(50)
+        defer { ShellStackModel.connectionLimit = limit }
+        // Never asked to load: a name that does not resolve is a failure,
+        // which is shown at once, and how soon it fails is the machine's.
+        let screen = ShellScreen(origin: URL(string: "https://x.test")!)
+        screen.receive(["kind": "loading", "on": true, "reason": "initial"])
+        var drawn = false
+        let wait = Task { @MainActor in
+            await screen.drawn(within: .seconds(30))
+            drawn = true
+        }
+        try? await Task.sleep(for: .milliseconds(200))
+        XCTAssertFalse(drawn, "nothing declared yet: the bar cannot be drawn")
+        screen.receive(["kind": "state", "url": "https://x.test/", "values": [:], "tabs": [], "header": NSNull()])
+        let shown = await eventually(.seconds(5)) { drawn }
+        XCTAssertTrue(shown)
+        XCTAssertFalse(screen.settled, "shown while still connecting")
+        wait.cancel()
+        screen.stop()
     }
 
     /// A page that never connects is shown as it stands after the limit.
@@ -2138,7 +2164,7 @@ final class ProbeTests: XCTestCase {
         XCTAssertEqual(dictation.held?.map { $0["type"] as? String }, ["state", "transcript"],
                        "levels are dropped and only the newest transcript is kept")
         // The app going away is not the screen going: it keeps hearing.
-        screen.setSuspended(true, keepsDictation: true)
+        screen.setSuspended(true, wholeApp: true)
         dictation.awayChanged(false)
         XCTAssertNil(dictation.held)
         for _ in 0..<40 {
@@ -2442,6 +2468,21 @@ final class TabsHiddenTests: XCTestCase {
         model.wideLayout = true
         model.root.receive(["kind": "state", "url": "https://x.test/users/2/chats/9", "values": [:], "tabs": hubTabs, "tabsHidden": true, "header": NSNull()])
         XCTAssertEqual(model.sectionTabs.count, 2, "the toolbar's section switch stays")
+    }
+
+    /// An iPad's bar told to remove its title removes its middle too, and
+    /// the section switch stood there: no way to another section.
+    func testAnIPadsBarKeepsItsMiddleForTheSectionSwitch() {
+        let model = ShellStackModel(origin: origin)
+        model.wideLayout = true
+        XCTAssertTrue(model.barTitleRemoved(presented: false), "no switch: the title is drawn once, at the leading edge")
+        model.root.receive(["kind": "state", "url": "https://x.test/users/2", "values": [:], "tabs": hubTabs, "header": NSNull()])
+        XCTAssertTrue(model.sectionSwitchShown(presented: false))
+        XCTAssertFalse(model.barTitleRemoved(presented: false), "the switch keeps the middle")
+        XCTAssertFalse(model.sectionSwitchShown(presented: true), "a sheet has no switch")
+        XCTAssertTrue(model.barTitleRemoved(presented: true))
+        model.wideLayout = false
+        XCTAssertFalse(model.sectionSwitchShown(presented: false), "a phone has its bar")
     }
 
     func testAStateWithoutTheKeyShowsTheBar() throws {
@@ -3600,11 +3641,62 @@ final class ExtensionTests: XCTestCase {
         screen.receive(["kind": "dictation", "op": "start"])
         XCTAssertEqual(echo.heard, ["hello"], "a message reaches the extension of its kind, and no other")
 
-        screen.setSuspended(true, keepsDictation: false)
-        screen.setSuspended(false, keepsDictation: false)
+        screen.setSuspended(true, wholeApp: false)
+        screen.setSuspended(false, wholeApp: false)
         XCTAssertEqual(echo.shownCount, 1, "told once its screen is back in view")
-        screen.setSuspended(false, keepsDictation: true)
+        screen.setSuspended(false, wholeApp: true)
         XCTAssertEqual(echo.shownCount, 1, "the whole app coming back is not its screen coming back")
+    }
+
+    func testAnAppsOwnExtensionIsOnEveryScreenAndTakesNoNameOfHyperkits() throws {
+        final class Own: ShellExtension {
+            static let kind = "acme-printer"
+            nonisolated static func available(in bundle: Bundle) -> Bool { true }
+            static let script = "window.acmePrinter = {};"
+            var heard = 0
+            init(page: WKWebView) {}
+            func receive(_ message: [String: Any]) { heard += 1 }
+        }
+        final class Taking: ShellExtension {
+            static let kind = "navigate"
+            nonisolated static func available(in bundle: Bundle) -> Bool { true }
+            static let script = ""
+            init(page: WKWebView) {}
+            func receive(_ message: [String: Any]) {}
+        }
+        final class Elsewhere: ShellExtension {
+            static let kind = "acme-camera"
+            nonisolated static func available(in bundle: Bundle) -> Bool { false }
+            static let script = ""
+            init(page: WKWebView) {}
+            func receive(_ message: [String: Any]) {}
+        }
+        let built = ShellExtensions.available().map { $0.kind }
+        XCTAssertEqual(ShellExtensions.offered(adding: []).map { $0.kind }, built, "none added: the built-in ones, as before")
+        XCTAssertEqual(ShellExtensions.offered(adding: [Own.self, Own.self, Taking.self, Elsewhere.self]).map { $0.kind },
+                       built + ["acme-printer"], "once, never a name of Hyperkit's, only where the app can offer it")
+
+        var configuration = ShellConfiguration()
+        configuration.extensions = [Own.self]
+        let model = ShellStackModel(origin: URL(string: "https://x.test")!, configuration: configuration)
+        let own = try XCTUnwrap(model.root.extension(Own.self))
+        model.root.receive(["kind": "acme-printer", "op": "print"])
+        XCTAssertEqual(own.heard, 1)
+        model.root.receive(["kind": "navigate", "href": "https://x.test/a/b", "present": "push"])
+        let pushed = try XCTUnwrap(model.visible.path.last)
+        XCTAssertNotNil(pushed.extension(Own.self), "a pushed screen has it too")
+    }
+
+    func testTheCoreNamesNoExtension() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        for file in ["ShellStack", "ShellScreen", "ShellBridge", "ShellConfiguration"] {
+            let source = try String(contentsOf: root.appendingPathComponent("Sources/Hyperkit/\(file).swift"), encoding: .utf8)
+            let code = source.split(separator: "\n").filter { !$0.drop(while: { $0 == " " }).hasPrefix("//") }.joined(separator: "\n")
+            for name in ["ShellDictation", "ShellPurchases", "ShellMicrophones"] {
+                XCTAssertFalse(code.contains(name), "\(file) names \(name)")
+            }
+        }
     }
 
     func testDictationEndsItselfAfterSilenceUnlessThePageSaysOtherwise() {
@@ -4000,7 +4092,8 @@ final class ExtensionTests: XCTestCase {
             XCTAssertFalse(source.contains(gone), gone)
         }
         let stack = try String(contentsOf: root.appendingPathComponent("Sources/Hyperkit/ShellStack.swift"), encoding: .utf8)
-        XCTAssertTrue(stack.contains(".toolbar(removing: titleLeads ? .title : nil)"))
+        // The bar's own title goes, unless the section switch has its middle.
+        XCTAssertTrue(stack.contains(".toolbar(removing: titleLeads && model.barTitleRemoved(presented: presented) ? .title : nil)"))
         XCTAssertTrue(stack.contains("titleLeads ? .topBarLeading : .principal"))
         XCTAssertTrue(stack.contains("ToolbarItem(placement: titlePlacement) { titleControl }"))
         // A root with no header has the bar too, once its page has spoken

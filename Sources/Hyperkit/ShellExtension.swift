@@ -44,7 +44,8 @@ public extension ShellExtension {
     func shown() {}
 }
 
-/// The extensions Hyperkit carries. Each one on where the app can offer it.
+/// The extensions Hyperkit carries, and the app's own beside them
+/// (`ShellConfiguration.extensions`). Each one on where the app can offer it.
 @MainActor
 public enum ShellExtensions {
     public static let builtIn: [any ShellExtension.Type] = [ShellDictation.self, ShellPurchases.self]
@@ -52,5 +53,19 @@ public enum ShellExtensions {
     /// The built-in extensions this app can offer.
     public static func available(in bundle: Bundle = .main) -> [any ShellExtension.Type] {
         builtIn.filter { $0.available(in: bundle) }
+    }
+
+    /// The built-in ones and the app's own, each once. An app's own names
+    /// its `kind` with a hyphen, which Hyperkit's names never have.
+    static func offered(adding own: [any ShellExtension.Type], in bundle: Bundle = .main) -> [any ShellExtension.Type] {
+        var seen: Set<String> = []
+        let named = own.filter { type in
+            guard type.kind.contains("-") else {
+                NSLog("Hyperkit: extension %@ is not offered: an app's own kind has a hyphen in it", type.kind)
+                return false
+            }
+            return seen.insert(type.kind).inserted
+        }
+        return available(in: bundle) + named.filter { $0.available(in: bundle) }
     }
 }

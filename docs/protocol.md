@@ -1116,7 +1116,10 @@ drawn and current the moment they do:
   frame of the root it will replace, while that root (and the list, on a
   phone) stays in view. It takes the root's place once it has drawn: its
   document has reported and the first connection, if any, has settled.
-  From 0.38.10, subresources still loading do not hold the page back. After
+  From 0.38.10, subresources still loading do not hold the page back. From
+  0.42.0 a page that has reported waits for its connection no longer than
+  `ShellStackModel.connectionLimit` (0.2s), so what a page declares as served
+  should be what it declares once connected. After
   `ShellStackModel.arrivalLimit` (0.9s) it is shown as it stands.
 - A window's first page. A lane is not shown until its root's first page
   has drawn, by the same measure and with the same limit, counted from the
@@ -1226,6 +1229,10 @@ pixels, too many layers.
 ### Dictation
 
 An extension (docs/extensions.md): the first of the things the app adds to HTML.
+An app may add extensions of its own (0.42.0). Their names have a hyphen
+(`acme-printer`, its event `shell:acme-printer`); no name in this document
+does, or will. A browser, and any other app, has none of them.
+
 A Phoenix app can use it in a line, from the Phoenix package:
 `import {dictate} from "hyperkit/elixir/priv/static/dictation.js"`, with
 `dictation.css` beside it.

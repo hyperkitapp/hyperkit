@@ -102,7 +102,7 @@ yours that says where to get the app. Without `app`, nothing shows.
 ```elixir
 def deps do
   [
-    {:hyperkit, github: "hyperkitapp/hyperkit", sparse: "elixir", tag: "0.41.0"}
+    {:hyperkit, github: "hyperkitapp/hyperkit", sparse: "elixir", tag: "0.42.0"}
   ]
 end
 ```

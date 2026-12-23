@@ -491,7 +491,8 @@ public final class ShellStackModel: ObservableObject {
         self.configuration = configuration
         let main = ShellLane(root: ShellScreen(
             userAgentSuffix: configuration.userAgentSuffix, build: configuration.build,
-            queries: configuration.queries, origin: origin, probes: configuration.probes))
+            queries: configuration.queries, origin: origin, probes: configuration.probes,
+            extensions: ShellExtensions.offered(adding: configuration.extensions)))
         self.lanes = [main]
         self.visibleLaneID = main.id
         self.mainLaneID = main.id
@@ -703,6 +704,15 @@ public final class ShellStackModel: ObservableObject {
     /// way the web's masthead has Workspaces | Tools in the middle and
     /// you at its edge.
     public var sectionTabs: [ShellTab] { lineageTabs.filter { !$0.isAccount } }
+
+    /// Whether a wide window's bar has the section switch in its middle.
+    func sectionSwitchShown(presented: Bool) -> Bool {
+        wideLayout && !presented && sectionTabs.count > 1
+    }
+
+    /// Whether an iPad's bar is told to drop its own title. Never while the
+    /// switch is shown: UIKit drops the bar's whole middle with the title.
+    func barTitleRemoved(presented: Bool) -> Bool { !sectionSwitchShown(presented: presented) }
 
     /// The tab that is you (`data-shell-account`, or the legacy id
     /// `account`), which stands apart from the sections.
@@ -1217,6 +1227,14 @@ public final class ShellStackModel: ObservableObject {
 
     /// How long a new root may take to draw before it is shown anyway.
     public static var arrivalLimit: Duration = .milliseconds(900)
+
+    /// Of that, how long a page that has already said what it declares may
+    /// wait for its first live connection. Its bar and its content are
+    /// ready by then; what the connection can still change (an item it no
+    /// longer declares) is small, and connecting takes round trips. With no
+    /// limit of its own, a page a network away was held for all of
+    /// `arrivalLimit`, every time.
+    public static var connectionLimit: Duration = .milliseconds(200)
 
     /// Put `url` in a lane's root. A root kept from before comes back as
     /// it stands (no load, no blank frame: its page stayed connected).
@@ -2021,7 +2039,8 @@ public final class ShellStackModel: ObservableObject {
     private func makeScreen() -> ShellScreen {
         let screen = ShellScreen(
             userAgentSuffix: configuration.userAgentSuffix, build: configuration.build,
-            queries: configuration.queries, origin: origin, probes: configuration.probes)
+            queries: configuration.queries, origin: origin, probes: configuration.probes,
+            extensions: ShellExtensions.offered(adding: configuration.extensions))
         adopt(screen)
         return screen
     }
@@ -2082,7 +2101,7 @@ public final class ShellStackModel: ObservableObject {
             + lanes.compactMap(\.inspector)
         // Dictation goes on in the background: the app is put away, not
         // the screen (protocol: "Dictation").
-        for screen in allScreens + offscreen { screen.setSuspended(suspended, keepsDictation: true) }
+        for screen in allScreens + offscreen { screen.setSuspended(suspended, wholeApp: true) }
     }
 
     private func adopt(_ screen: ShellScreen) {
@@ -3065,6 +3084,9 @@ struct ScreenChrome: ViewModifier {
     /// names.
     private var titleLeads: Bool { wideBar }
 
+    /// Whether the bar's middle is the section switch.
+    private var switchShown: Bool { model.sectionSwitchShown(presented: presented) }
+
     /// Where a sheet's ✕ stands: a Mac sheet's toolbar drops a
     /// `.primaryAction` item (the app's own report counted one item, the
     /// title, with the close declared), and keeps a cancellation action.
@@ -3233,8 +3255,10 @@ struct ScreenChrome: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             // A wide window's title is the leading item above, in the app's
             // face; the bar drew its own in the middle too (an iPad's bar had
-            // the name twice, 2026-12-12).
-            .toolbar(removing: titleLeads ? .title : nil)
+            // the name twice, 2026-12-12). Not with the section switch in the
+            // middle: it already stands where the bar's title would, and
+            // removing the title takes the whole middle, the switch with it.
+            .toolbar(removing: titleLeads && model.barTitleRemoved(presented: presented) ? .title : nil)
 .toolbar(barShown ? .visible : .hidden, for: .navigationBar)
             #else
             .toolbar(barShown ? .visible : .hidden, for: .windowToolbar)
@@ -3344,7 +3368,7 @@ struct ScreenChrome: ViewModifier {
                 // segmented control, the lit one the section in view. A
                 // group of bordered toggles was tried first and was not
                 // glass.
-                if model.wideLayout, !presented, model.sectionTabs.count > 1 {
+                if switchShown {
                     ToolbarItem(placement: .principal) {
                         #if os(macOS)
                         // AppKit's own segmented control: SwiftUI's draws a
