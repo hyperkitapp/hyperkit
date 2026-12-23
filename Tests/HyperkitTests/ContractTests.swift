@@ -4015,7 +4015,8 @@ final class ExtensionTests: XCTestCase {
             XCTAssertFalse(source.contains(gone), gone)
         }
         let stack = try String(contentsOf: root.appendingPathComponent("Sources/Hyperkit/ShellStack.swift"), encoding: .utf8)
-        XCTAssertTrue(stack.contains(".toolbar(removing: titleLeads ? .title : nil)"))
+        // The bar's own title goes, unless the section switch has its middle.
+        XCTAssertTrue(stack.contains(".toolbar(removing: titleLeads && model.barTitleRemoved(presented: presented) ? .title : nil)"))
         XCTAssertTrue(stack.contains("titleLeads ? .topBarLeading : .principal"))
         XCTAssertTrue(stack.contains("ToolbarItem(placement: titlePlacement) { titleControl }"))
         // A root with no header has the bar too, once its page has spoken
