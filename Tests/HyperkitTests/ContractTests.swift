@@ -860,7 +860,7 @@ final class SheetCompletionTests: XCTestCase {
         XCTAssertEqual(model.drawerLaneID, account.id, "the drawer stays while the page loads")
         XCTAssertEqual(waiting.root.requestedURL?.path, "/users/1", "and so does the root")
         XCTAssertEqual(waiting.arriving?.requestedURL?.path, "/users/2/workspaces")
-        try await Task.sleep(for: .milliseconds(300))
+        _ = await eventually(.seconds(10)) { model.drawerLaneID == nil }
         XCTAssertNil(model.drawerLaneID)
         let after = model.lanes.first(where: { $0.id == account.id })!
         XCTAssertEqual(after.root.requestedURL?.path, "/users/2/workspaces", "the main screen took the link")
