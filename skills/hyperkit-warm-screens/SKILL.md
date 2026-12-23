@@ -55,7 +55,7 @@ taken as the landing:
 In a simulator, after the first page has loaded:
 
 1. Tap the title. The popover is there at once, under the title, with no
-   spinner. On a phone it stays a popover, sized to its page.
+   spinner. On a phone it is a sheet from the bottom, sized to its page.
 2. Change something the warm page shows (in another window or tab) and open it
    again: it is current, because its connection stayed up.
 3. Choose another item. The popover closes, the screen beneath shows it, and

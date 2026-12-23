@@ -4,6 +4,14 @@ Each release is a git tag. Newest first. The commit a tag points at has the
 long version. A release sets the same version in `elixir/mix.exs` and
 `elixir/package.json`; CI fails when they differ.
 
+## 0.40
+
+- **0.40.0** On a phone, a popover opened from the bar (the title's or a trailing
+  item's) is a sheet that rises from the bottom, the window's width and as
+  tall as its page; a long page opens at half the screen and pulls up to all
+  of it. It was a popover hung from the bar. An iPad and a Mac keep the
+  popover. A server changes nothing.
+
 ## 0.39
 
 - **0.39.4** A Mac Quick Look panel opens once, where it stays. It was put
