@@ -72,7 +72,8 @@ release build never reads the argument. Then, on a Mac:
 "MyApp.app/Contents/MacOS/MyApp" -walk "size:1280x820; open:/threads; tap:New thread; wait:1; shot:/tmp/new.png; report"
 ```
 
-and in a simulator:
+(a sandboxed app writes its pictures only inside its container,
+`~/Library/Containers/<bundle id>/Data/tmp/`), and in a simulator:
 
 ```sh
 xcrun simctl launch --console-pty <device> <bundle id> -walk "open:/threads; report"
@@ -93,8 +94,8 @@ xcrun simctl launch --console-pty <device> <bundle id> -walk "open:/threads; rep
 | `report` | prints the top page's title and address, and the window's title and bar |
 
 Each line it prints on stderr starts with `WALK`; the last is `WALK done`,
-and the app stays open. `still loading` or `nothing to tap` is a step that
-did not do its work: read those before the pictures. A picture is made by the
+and the app stays open. `still loading`, `nothing to tap` or `stopped` is
+a step that did not do its work: read those before the pictures. A picture is made by the
 app itself, so it needs no leave to record the screen; it shows no other
 window and no system alert. `tap` clicks in the page, which is not a finger:
 check a gesture, a held link or the keyboard by hand.

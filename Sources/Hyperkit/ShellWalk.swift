@@ -92,7 +92,7 @@ enum ShellWalker {
         guard !walked, let script else { return }
         walked = true
         for step in ShellWalk.steps(script, unknown: { say("not a step: \($0)") }) {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else { return say("stopped: the app put another stack in this one's place") }
             await take(step, model)
         }
         say("done")
@@ -116,7 +116,8 @@ enum ShellWalker {
             await arrive(model)
         case .tap(let label):
             // The page may still be coming: looked for, for a while.
-            for _ in 0..<40 {
+            for _ in 0..<120 where !Task.isCancelled {
+                draw(model.top.webView)
                 if await press(label, in: model.top.webView) { return say("tapped \(label)") }
                 try? await Task.sleep(for: .milliseconds(250))
             }
