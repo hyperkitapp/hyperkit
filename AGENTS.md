@@ -21,6 +21,12 @@ LiveView's runtime and WebKit each fire). The protocol page is the contract.
   app opens links the server sent.
 - **One resolver.** Every declared behaviour is an input to
   `ShellStackModel`. No behaviour lives in a callback beside it.
+- **Three places for code.** The web app says what a page is; the native app
+  holds what is one product's (its origin, sign-in, URL scheme, name and
+  icon); Hyperkit holds what every app of this kind would otherwise write. A
+  thing comes here when a second app would want it unchanged: in the core when
+  every app would, as an extension (`docs/extensions.md`) when some would. `README.md`,
+  "Where code goes", has the table.
 - **Nothing server-specific gets added.** No selector, id or attribute that
   only one app or one framework has. Section 8 of the protocol lists the ones
   already there; shrink that list, do not grow it.

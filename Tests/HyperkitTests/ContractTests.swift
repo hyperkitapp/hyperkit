@@ -4345,3 +4345,83 @@ final class InspectorViewBridgeTests: XCTestCase {
         XCTAssertEqual(screen.state?.panes.inspector, "https://x.test/t/7/side?view=a")
     }
 }
+
+/// The page's half that ships in the Elixir package, run in the bridge's own
+/// web view: what it clicks is what the app hears.
+@MainActor
+final class PageModuleTests: XCTestCase {
+    private func shipped(_ name: String) throws -> String {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return try String(contentsOf: root.appendingPathComponent("elixir/priv/static/" + name), encoding: .utf8)
+    }
+
+    private func page(_ body: String) async throws -> (ShellScreen, () -> [String]) {
+        let screen = ShellScreen(origin: URL(string: "https://x.test")!)
+        var heard: [String] = []
+        screen.onEvent = { _, e in
+            if case .navigate(let url, let present, _) = e { heard.append("\(present) \(url?.absoluteString ?? "")") }
+        }
+        // A module's exports as plain functions of the page.
+        let module = try shipped("shell.js").replacingOccurrences(of: "export const", with: "const")
+        screen.webView.loadHTMLString("""
+        <!doctype html><html><head><style>\(try shipped("shell.css"))</style></head><body>\(body)
+        <script>\(module); Object.assign(window, {closePage, openOutside, fromServer, onMessage});</script></body></html>
+        """, baseURL: URL(string: "https://x.test/orders/new")!)
+        for _ in 0..<200 where screen.state == nil { try await Task.sleep(for: .milliseconds(25)) }
+        XCTAssertNotNil(screen.state)
+        return (screen, { heard })
+    }
+
+    func testTheServerClosesAPageAndOpensOneOutsideByTheSameLinksAPersonUses() async throws {
+        let (screen, heard) = try await page("")
+        _ = try await screen.webView.evaluateJavaScript("""
+        fromServer();
+        dispatchEvent(new CustomEvent("phx:shell-close", {detail: {to: "/orders"}}));
+        dispatchEvent(new CustomEvent("phx:shell-open", {detail: {url: "https://elsewhere.test/in"}}));
+        dispatchEvent(new CustomEvent("phx:shell-open", {detail: {url: "javascript:alert(1)"}}));
+        closePage(); 1
+        """)
+        for _ in 0..<100 where heard().count < 3 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(heard(), ["dismiss https://x.test/orders", "external https://elsewhere.test/in", "dismiss https://x.test/"])
+        let left = try await screen.webView.evaluateJavaScript("document.querySelectorAll('a').length") as? Int
+        XCTAssertEqual(left, 0, "nothing is left in the page")
+    }
+
+    func testAPageHearsTheLastMessageAndThoseAfterUntilItStops() async throws {
+        let (screen, _) = try await page("")
+        let said = try await screen.webView.evaluateJavaScript("""
+        (function () {
+          var out = [], say = function (name, detail) {
+            dispatchEvent(new CustomEvent("shell:message", {detail: {from: "shell", name: name, detail: detail}})); };
+          shellBus.last.main = {from: "shell", name: "main", detail: {url: "/a"}};
+          var stop = onMessage("main", function (d, from) { out.push(from + d.url); });
+          say("main", {url: "/b"}); say("files", {url: "/no"}); stop(); say("main", {url: "/c"});
+          shellBus.last.files = {from: "main", name: "files", detail: null};
+          onMessage("files", function () { out.push("files kept"); });
+          return out.join(" ");
+        })()
+        """) as? String
+        XCTAssertEqual(said, "shell/a shell/b")
+    }
+
+    func testTheStylesheetHidesWhatTheAppDrawsAndNothingElse() async throws {
+        let (screen, _) = try await page("""
+        <header id="h" data-shell-chrome="header">x</header><aside id="p" data-shell-pane="/s">x</aside><main id="m">x</main>
+        """)
+        let shown = """
+        ['h','p','m'].map(function (i) { return getComputedStyle(document.getElementById(i)).display; }).join(' ')
+        """
+        let app = try await screen.webView.evaluateJavaScript(shown) as? String
+        #if os(macOS)
+        XCTAssertEqual(app, "none none block")
+        #endif
+        let browser = try await screen.webView.evaluateJavaScript("document.documentElement.className = ''; " + shown) as? String
+        XCTAssertEqual(browser, "block block block", "a browser sets none of the classes")
+    }
+
+    func testTheAppsOwnBuildIsReadFromItsInfoPlist() {
+        XCTAssertEqual(ShellConfiguration.build(from: ["CFBundleVersion": "141"]), 141)
+        XCTAssertEqual(ShellConfiguration.build(from: ["CFBundleVersion": "1.2.3"]), 0)
+        XCTAssertEqual(ShellConfiguration.build(from: nil), 0)
+    }
+}

@@ -164,7 +164,7 @@ public enum ShellBridge {
         var h = document.querySelector('[data-shell-chrome="header"]');
         if (!h) { return null; }
         // The title element (data-shell-title) and its line
-        // (data-shell-subtitle); GBrain's [data-scope-name] and
+        // (data-shell-subtitle); the first app's [data-scope-name] and
         // [data-scope-sub] are read the same way, as legacy.
         var name = ownMark(h, "[data-shell-title]") || h.querySelector("[data-scope-name]");
         var sub = ownMark(h, "[data-shell-subtitle]") || h.querySelector("[data-scope-sub]");
@@ -529,7 +529,7 @@ public enum ShellBridge {
       // blanked and redrew: "this kind of gross flicker"). The breakpoint
       // is the one that marks `shell-native` (ShellScreen.markScript), the
       // app's own wide layout's too. The sidebar
-      // is the element that says `data-shell-sidebar`, or (GBrain's, kept
+      // is the element that says `data-shell-sidebar`, or (the first app's, kept
       // forever) the one with id `facet-rail`.
       // In a split's sidebar pane it is the other way about: the pane IS
       // the sidebar, and a row picked there is for the main pane beside

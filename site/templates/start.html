@@ -49,11 +49,7 @@
   <span class="k">init</span>() {
     <span class="k">var</span> config = ShellConfiguration()
     config.userAgentProduct = <span class="s">"MyAppShell"</span>   <span class="c">// what your server looks for</span>
-    <span class="k">#if</span> os(macOS)                             <span class="c">// where a link off your origin goes</span>
-    config.openExternally = { NSWorkspace.shared.open($0) }
-    <span class="k">#else</span>
-    config.openExternally = { UIApplication.shared.open($0) }
-    <span class="k">#endif</span>
+    config.build = ShellConfiguration.bundleBuild
     stack = ShellStackModel(origin: URL(string: <span class="s">"https://example.com"</span>)!,
                             configuration: config)
     stack.start()
@@ -66,6 +62,7 @@
 <pre><code><span class="k">.shell-toolbar</span> [data-shell-chrome] { display: none; }
 <span class="k">.shell-native</span> [data-shell-tabs] { display: none; }
 <span class="k">main</span> { padding-bottom: var(--shell-inset-bottom, 0px); }</code></pre>
+      <p>On Phoenix, <code>hyperkit/shell.css</code> has the first two and the rules for panes, and a LiveView that is done closes its own sheet with <code>Hyperkit.Shell.close(socket)</code>.</p>
     </div>
   </div>
 </section>

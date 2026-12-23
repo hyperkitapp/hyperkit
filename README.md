@@ -31,7 +31,7 @@ and in a browser.
 ## Install
 
 ```swift
-.package(url: "https://github.com/hyperkitapp/hyperkit", from: "0.36.0")
+.package(url: "https://github.com/hyperkitapp/hyperkit", from: "0.41.0")
 ```
 
 ## The app
@@ -57,15 +57,7 @@ final class AppModel: ObservableObject {
         var configuration = ShellConfiguration()
         // What your server looks for in the user agent to know it is the app.
         configuration.userAgentProduct = "MyAppShell"
-        configuration.build = 14
-        // Where a link that leaves your origin goes on a Mac, and on iOS when
-        // externalLinks is .systemBrowser (iOS opens Safari's in-app browser
-        // by default). Without it, such a link does nothing there.
-        #if os(macOS)
-        configuration.openExternally = { NSWorkspace.shared.open($0) }
-        #else
-        configuration.openExternally = { UIApplication.shared.open($0) }
-        #endif
+        configuration.build = ShellConfiguration.bundleBuild
         stack = ShellStackModel(
             origin: URL(string: "https://example.com")!,
             configuration: configuration)
@@ -118,7 +110,6 @@ struct AppWindow: View {
                 guard stack == nil else { return }
                 var configuration = ShellConfiguration()
                 configuration.userAgentProduct = "MyAppShell"
-                configuration.openExternally = { NSWorkspace.shared.open($0) }
                 configuration.openWindow = { openWindow(value: $0) }
                 let model = ShellStackModel(origin: URL(string: "https://example.com")!,
                                             configuration: configuration)
@@ -260,6 +251,24 @@ LiveView socket there, as a generated Phoenix app does.
 
 Unknown values degrade to an ordinary page load. An old app against a new server is
 a working browser.
+
+## Where code goes
+
+There are three places, and most work is in the first.
+
+| | Holds | For example |
+|---|---|---|
+| **Your web app** | what each page is and how it opens | pages, tabs, titles, which link is a sheet, when a flow is done |
+| **Your native app** | what is only your product's, and only a device can do | the origin, the user agent's product, sign-in with a provider that refuses web views, your URL scheme, the icon, purchases' product ids |
+| **Hyperkit** | what every app of this kind would otherwise write | the bar, sheets, panes, previews, the keyboard, opening links outside |
+| **An extension, in Hyperkit** | what some apps want and most do not. It is on only where an app declares it | dictation, purchases |
+
+Ask in that order. If a page can say it, it goes in the page, and shipping it
+is a deploy. If it needs the device and only your product wants it, it goes in
+your app, as an interceptor: the page has a link, and `configuration.interceptors`
+says what your app does with it. If a second app would want it unchanged, it
+belongs here: in the core when every app would, as an
+[extension](docs/extensions.md) when some would. Open an issue.
 
 ## Warm screens
 

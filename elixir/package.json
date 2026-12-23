@@ -1,6 +1,6 @@
 {
   "name": "hyperkit",
-  "version": "0.40.0",
+  "version": "0.41.0",
   "description": "The page's half of Hyperkit: import \"hyperkit/dictation\", \"hyperkit/purchases\", \"hyperkit/shell\".",
   "license": "MIT",
   "type": "module",
@@ -11,6 +11,7 @@
     "./mic_picker": "./priv/static/mic_picker.js",
     "./purchases": "./priv/static/purchases.js",
     "./shell": "./priv/static/shell.js",
+    "./shell.css": "./priv/static/shell.css",
     "./priv/static/*": "./priv/static/*",
     "./package.json": "./package.json"
   }
