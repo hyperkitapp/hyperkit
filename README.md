@@ -290,8 +290,8 @@ The switcher's page says it is a popover, and its links are ordinary links:
 <a href="/agents/2">Grace</a>
 ```
 
-A tap on the title shows the popover under it at once, a popover on a phone too,
-sized to the page. Choosing an agent closes it, and the screen beneath shows that
+A tap on the title shows the popover under it at once, sized to the page; on a
+phone it is a sheet that rises from the bottom, as tall as the page. Choosing an agent closes it, and the screen beneath shows that
 agent in place, so the stack does not grow.
 
 The rules:

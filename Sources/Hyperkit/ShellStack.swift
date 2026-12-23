@@ -3117,8 +3117,8 @@ struct ScreenChrome: ViewModifier {
     /// link; else words. Either way a choice clicks the page's own link.
     @ViewBuilder private var titleControl: some View {
         titleButton
-            // The popover this title opened, under it: a popover on a
-            // phone too, not a sheet.
+            // The popover this title opened, under it; a sheet from the
+            // bottom on a phone (`TitlePopover`).
             .popover(isPresented: Binding(
                 get: { screen.titlePopover != nil },
                 set: { if !$0 { model.popover = nil } }
@@ -3503,8 +3503,10 @@ struct ScreenChrome: ViewModifier {
     }
 }
 
-/// A popover under the bar's title or item: the page alone, no bar of its own,
-/// as wide as a sidebar and as tall as its page, up to most of the window.
+/// A popover the bar's title or item opened: the page alone, no bar of its
+/// own. On a Mac and an iPad it stands under what opened it, as wide as a
+/// sidebar and as tall as its page, up to most of the window. On a phone it
+/// is a sheet from the bottom, the window's width and as tall as its page.
 struct TitlePopover: View {
     @ObservedObject var screen: ShellScreen
     let model: ShellStackModel
@@ -3522,20 +3524,112 @@ struct TitlePopover: View {
         return CGSize(width: width, height: height)
     }
 
+    /// Whether it is a sheet from the bottom: on an iPhone, either way up.
+    /// By the device and not the size class, as `isWide` is: a large iPhone
+    /// on its side is of regular width.
+    static func isSheet(on device: ShellDevice) -> Bool { device == .phone }
+
+    /// The room above the page in the sheet, for the grabber.
+    static let grabber: CGFloat = 20
+
+    /// The sheet's height for its page: the page's own, the grabber's room
+    /// and the home indicator's (`bottom`). Nil for a page that has not said
+    /// how tall it is, or is taller than most of the window: that sheet
+    /// opens at half the screen, can be pulled up to all of it, and scrolls.
+    static func sheetHeight(content: Double?, bottom: CGFloat, container: CGFloat) -> CGFloat? {
+        guard let content, content > 0 else { return nil }
+        let height = (max(CGFloat(content), 120) + grabber + max(bottom, 0)).rounded(.up)
+        return height <= container * 0.6 ? height : nil
+    }
+
     var body: some View {
+        #if os(iOS)
+        if Self.isSheet(on: .current) {
+            PhoneSheet(screen: screen, concealed: model.conceals(screen), container: container.height,
+                       background: screen.state?.themeColor.flatMap(Color.cssHex)
+                           ?? model.themeColor ?? Color.platformBackground) { page }
+                // A presentation is a tree of its own: the accent set on
+                // the shell does not reach it.
+                .tint(model.accentColor)
+                .presentationCompactAdaptation(.sheet)
+        } else {
+            anchored
+        }
+        #else
+        anchored
+        #endif
+    }
+
+    private var page: some View {
         let concealed = model.conceals(screen)
-        let fresh = Self.size(content: screen.state?.height, container: container)
-        let size = concealed ? (held ?? fresh) : fresh
-        ShellScreenView(screen: screen, fallbackColor: model.themeColor)
+        return ShellScreenView(screen: screen, fallbackColor: model.themeColor)
             // Hidden while a page that may be the landing is on its way,
             // and while it closes on one (`conceals`): the landing never
             // paints in here.
             .opacity(concealed ? 0 : 1)
             .overlay { SlowLoad(waiting: concealed && screen.loadFailure == nil) }
+    }
+
+    private var anchored: some View {
+        let concealed = model.conceals(screen)
+        let fresh = Self.size(content: screen.state?.height, container: container)
+        let size = concealed ? (held ?? fresh) : fresh
+        return page
             .frame(width: size.width, height: size.height)
             .onChange(of: concealed, initial: true) { _, now in held = now ? (held ?? fresh) : nil }
             .presentationCompactAdaptation(.popover)
     }
+
+    #if os(iOS)
+    /// The sheet a phone draws. It opens at the height already known (a warm
+    /// page's) and takes another only once it has arrived (`SheetFit.Settle`),
+    /// and none while its page is hidden.
+    private struct PhoneSheet<Page: View>: View {
+        @ObservedObject var screen: ShellScreen
+        let concealed: Bool
+        let container: CGFloat
+        let background: Color
+        let page: Page
+        @State private var settle: SheetFit.Settle
+
+        init(screen: ShellScreen, concealed: Bool, container: CGFloat, background: Color,
+             @ViewBuilder page: () -> Page) {
+            self.screen = screen
+            self.concealed = concealed
+            self.container = container
+            self.background = background
+            self.page = page()
+            _settle = State(initialValue: SheetFit.Settle(opening: Self.height(screen, container)))
+        }
+
+        private static func height(_ screen: ShellScreen, _ container: CGFloat) -> CGFloat? {
+            TitlePopover.sheetHeight(content: screen.state?.height, bottom: SheetFit.bottom(wide: false),
+                                     container: container)
+        }
+
+        var body: some View {
+            page
+                .padding(.top, TitlePopover.grabber)
+                .onChange(of: Self.height(screen, container)) { _, wanted in
+                    if !concealed { settle.ask(wanted) }
+                }
+                .onChange(of: concealed) { _, hidden in
+                    if !hidden { settle.ask(Self.height(screen, container)) }
+                }
+                .task {
+                    // Kept: SwiftUI has no signal for a sheet done arriving;
+                    // this bounds its slide in.
+                    try? await Task.sleep(for: SheetFit.arrival)
+                    guard !Task.isCancelled else { return }
+                    settle.stand()
+                }
+                .presentationDetents(settle.height.map { [.height($0)] } ?? [.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(background)
+                .animation(.smooth(duration: 0.3), value: settle.height)
+        }
+    }
+    #endif
 }
 
 /// The title's menu: one section per group, a checkmark on the page in

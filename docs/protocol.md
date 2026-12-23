@@ -196,7 +196,7 @@ Three places can say it. The first that speaks wins.
 |---|---|
 | `push` | pushes a new screen onto the tab's stack |
 | `sheet` | opens a sheet with a stack of its own |
-| `popover` | opens a popover over the screen. On a phone it is drawn as a sheet except for a popover opened by the bar's title or a trailing item (below). |
+| `popover` | opens a popover over the screen. On a phone it is drawn as a sheet; one opened by the bar's title or a trailing item is a sheet as tall as its page (below). |
 | `window` | a page that stands for something of its own (a permalink, a log to watch): a window of its own where the app opens windows (a Mac, `configuration.openWindow`), a sheet anywhere else. The window opens as that page alone (below, "A window for one page"). |
 | `dismiss` | closes whatever is on top (a popover, a sheet, or the pushed screen). With nothing to close, the link loads as a plain link. |
 | `external` | hands the URL to the system (Safari, another app) |
@@ -264,7 +264,8 @@ still drag the sheet down to close it, as any sheet.
 On an iPad a fit sheet in a wide window is a form in the middle of the window
 as tall as its page. On a Mac it is as tall as its page, at the sheet's usual
 width, up to the window's height less a margin. A popover drawn as a sheet on
-a phone is not sized by it.
+a phone is not sized by it: one opened from the bar is as tall as its page
+without asking (below), and any other is the full sheet.
 A browser ignores the meta and the attribute. A build of 0.14.0 or earlier
 shows the full sheet.
 
@@ -595,7 +596,7 @@ may be a link or a button with a browser popover and a native page.
 
 Keep the same item ID when the label changes. Removing the item closes
 its popover. The popover starts compact and uses the same size limits
-as the title's. A click in the page, or an app built
+as the title's, and on a phone it is the same sheet (below). A click in the page, or an app built
 before this feature, keeps the ordinary screen presentation.
 
 ### Where the title leads
@@ -641,9 +642,18 @@ it follows the page as LiveView patches the nav.
 | `aria-current` on a link (any value but `false`) | the page in view, drawn with a checkmark |
 
 A title link that says `data-shell="popover"` opens its popover under the
-title, and it stays a popover on a phone too rather than becoming a sheet.
-It has no bar of its own, it is up to 360 points wide, and it is as tall as
-its page's body, up to 60% of the window. With `data-shell-warm` it shows at
+title on an iPad and a Mac. It has no bar of its own, it is up to 360 points
+wide, and it is as tall as its page's body, up to 60% of the window.
+
+On a phone it is a sheet from the bottom, the window's width, with a grabber
+and no bar. It is as tall as the page's body; a page that would take more than
+60% of the window opens at half the screen and can be pulled up to all of it.
+A tap outside it or a swipe down closes it, so the page needs no close of its
+own. A build from 0.3.0 to 0.39.4 drew the title's popover as a popover on a
+phone too, and one from 0.38.17 to 0.39.4 a trailing item's. A browser follows
+the link.
+
+With `data-shell-warm` it shows at
 once; that is the switcher:
 
 ```html
@@ -652,7 +662,7 @@ once; that is the switcher:
 </header>
 ```
 
-Any other popover keeps its form: a sheet on a phone, a popover over the
+Any other popover keeps its form: a full sheet on a phone, a popover over the
 window elsewhere. A build of 0.2.0 or earlier draws a title popover the same
 way as any other.
 

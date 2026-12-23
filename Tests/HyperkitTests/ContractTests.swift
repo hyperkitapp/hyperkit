@@ -3039,8 +3039,8 @@ final class WarmPresentationTests: XCTestCase {
     }
 }
 
-/// A popover the bar's title opened stands under the title, a popover on
-/// a phone too, sized to its page; every other popover keeps today's form.
+/// A popover the bar's title or item opened stands under what opened it,
+/// sized to its page; on a phone it is a sheet from the bottom.
 @MainActor
 final class TitlePopoverTests: XCTestCase {
     func testInspectorIsSeparateFromOrderedPageActions() throws {
@@ -3161,6 +3161,21 @@ final class TitlePopoverTests: XCTestCase {
         XCTAssertEqual(TitlePopover.size(content: 300, container: window), CGSize(width: 360, height: 300))
         XCTAssertEqual(TitlePopover.size(content: 4000, container: window).height, 874 * 0.6, accuracy: 0.5)
         XCTAssertEqual(TitlePopover.size(content: 20, container: window).height, 120)
+    }
+
+    func testOnAPhoneThePopoverIsASheetAsTallAsItsPage() {
+        XCTAssertTrue(TitlePopover.isSheet(on: .phone))
+        XCTAssertFalse(TitlePopover.isSheet(on: .pad))
+        XCTAssertFalse(TitlePopover.isSheet(on: .mac))
+
+        func height(_ content: Double?) -> CGFloat? {
+            TitlePopover.sheetHeight(content: content, bottom: 34, container: 874)
+        }
+        XCTAssertEqual(height(300), 300 + TitlePopover.grabber + 34, "the page, the grabber and the home indicator")
+        XCTAssertEqual(height(20), 120 + TitlePopover.grabber + 34, "never a sliver")
+        XCTAssertNil(height(4000), "a long page: half the screen, pulled up to all of it")
+        XCTAssertNil(height(nil), "a page that has not said")
+        XCTAssertNil(height(0))
     }
 }
 

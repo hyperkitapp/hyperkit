@@ -19,8 +19,7 @@ pins and its "Add an address" button.
 
 `data-shell-warm` is the whole trick. The app loads `/addresses` ahead of
 time and keeps it connected, so the tap shows it at once, with nothing to
-wait for. On a phone it stays a popover under the title rather than becoming a
-sheet.
+wait for. On a phone it is a sheet that rises from the bottom, as tall as the page.
 
 The addresses page says it is a popover, and choosing Work closes it and
 shows the shop for that address in place:
