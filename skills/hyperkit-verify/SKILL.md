@@ -62,6 +62,44 @@ The simulator's appearance setting changes what the bar draws: a page that
 does not follow dark mode looks wrong in a dark simulator. Check the setting
 before calling a colour a bug.
 
+## By script
+
+A debug build walks itself from its launch line (0.43.0), so an agent with no
+hands can do it. Put `.shellWalk(model)` on the app's `ShellStack`, once; a
+release build never reads the argument. Then, on a Mac:
+
+```sh
+"MyApp.app/Contents/MacOS/MyApp" -walk "size:1280x820; open:/threads; tap:New thread; wait:1; shot:/tmp/new.png; report"
+```
+
+(a sandboxed app writes its pictures only inside its container,
+`~/Library/Containers/<bundle id>/Data/tmp/`), and in a simulator:
+
+```sh
+xcrun simctl launch --console-pty <device> <bundle id> -walk "open:/threads; report"
+```
+
+| Step | Does |
+|---|---|
+| `open:/path` | loads a path of the origin in the main screen, and waits for it |
+| `sheet:/path` | presents it as a sheet, and waits for it |
+| `tab:id` | opens a tab, by its `data-shell-tab`, and waits for it |
+| `tap:words` | presses the first link or button in the top page with those words, that `aria-label`, or that `#id` |
+| `item:id` | presses an item of the bar, by its `data-shell-item` |
+| `back` | closes the top screen |
+| `wait:2` | waits, in seconds: after a `tap`, whose page the walk does not wait for |
+| `size:1280x820` | sizes the window (a Mac) |
+| `appearance:dark` | or `light` |
+| `shot:/tmp/a.png` | writes a picture of the window |
+| `report` | prints the top page's title and address, and the window's title and bar |
+
+Each line it prints on stderr starts with `WALK`; the last is `WALK done`,
+and the app stays open. `still loading`, `nothing to tap` or `stopped` is
+a step that did not do its work: read those before the pictures. A picture is made by the
+app itself, so it needs no leave to record the screen; it shows no other
+window and no system alert. `tap` clicks in the page, which is not a finger:
+check a gesture, a held link or the keyboard by hand.
+
 ## In a browser
 
 Open the same pages at phone width (about 390px) and desktop width:
