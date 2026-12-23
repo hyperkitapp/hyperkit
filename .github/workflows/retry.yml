@@ -1,0 +1,35 @@
+name: retry
+# GitHub sometimes has no Mac free: after 15 minutes it ends the job without
+# starting it, and the run reads as a failed suite. This asks again, up to
+# four attempts in all, and only for that: a job that ran and failed is left
+# as it is.
+on:
+  workflow_run:
+    workflows: [test]
+    types: [completed]
+permissions:
+  actions: write
+jobs:
+  no-runner:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      - run: |
+          jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs")
+          # Jobs that did not pass: how many, and how many of them never had a
+          # runner. A run a person or a newer push cancelled has a job that
+          # started, or was over well before the 15 minutes.
+          read -r bad unstarted < <(jq -r '
+            [.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")] as $bad
+            | [$bad[] | select((.steps | length) == 0 and (.runner_name // "") == ""
+                and ((.completed_at | fromdate) - (.created_at | fromdate)) >= 840)] as $un
+            | "\($bad | length) \($un | length)"' <<< "$jobs")
+          echo "did not pass: $bad, never started: $unstarted"
+          if [ "$bad" -gt 0 ] && [ "$bad" -eq "$unstarted" ]; then
+            gh run rerun "$RUN" --failed
+          fi
