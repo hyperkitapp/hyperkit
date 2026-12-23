@@ -261,12 +261,14 @@ There are three places, and most work is in the first.
 | **Your web app** | what each page is and how it opens | pages, tabs, titles, which link is a sheet, when a flow is done |
 | **Your native app** | what is only your product's, and only a device can do | the origin, the user agent's product, sign-in with a provider that refuses web views, your URL scheme, the icon, purchases' product ids |
 | **Hyperkit** | what every app of this kind would otherwise write | the bar, sheets, panes, previews, the keyboard, opening links outside |
+| **An extension, in Hyperkit** | what some apps want and most do not. It is on only where an app declares it | dictation, purchases |
 
 Ask in that order. If a page can say it, it goes in the page, and shipping it
 is a deploy. If it needs the device and only your product wants it, it goes in
 your app, as an interceptor: the page has a link, and `configuration.interceptors`
-says what your app does with it. If a second app
-would want it unchanged, it belongs here: open an issue.
+says what your app does with it. If a second app would want it unchanged, it
+belongs here: in the core when every app would, as an
+[extension](docs/extensions.md) when some would. Open an issue.
 
 ## Warm screens
 
