@@ -491,7 +491,8 @@ public final class ShellStackModel: ObservableObject {
         self.configuration = configuration
         let main = ShellLane(root: ShellScreen(
             userAgentSuffix: configuration.userAgentSuffix, build: configuration.build,
-            queries: configuration.queries, origin: origin, probes: configuration.probes))
+            queries: configuration.queries, origin: origin, probes: configuration.probes,
+            extensions: ShellExtensions.offered(adding: configuration.extensions)))
         self.lanes = [main]
         self.visibleLaneID = main.id
         self.mainLaneID = main.id
@@ -1226,6 +1227,14 @@ public final class ShellStackModel: ObservableObject {
 
     /// How long a new root may take to draw before it is shown anyway.
     public static var arrivalLimit: Duration = .milliseconds(900)
+
+    /// Of that, how long a page that has already said what it declares may
+    /// wait for its first live connection. Its bar and its content are
+    /// ready by then; what the connection can still change (an item it no
+    /// longer declares) is small, and connecting takes round trips. With no
+    /// limit of its own, a page a network away was held for all of
+    /// `arrivalLimit`, every time.
+    public static var connectionLimit: Duration = .milliseconds(200)
 
     /// Put `url` in a lane's root. A root kept from before comes back as
     /// it stands (no load, no blank frame: its page stayed connected).
@@ -2030,7 +2039,8 @@ public final class ShellStackModel: ObservableObject {
     private func makeScreen() -> ShellScreen {
         let screen = ShellScreen(
             userAgentSuffix: configuration.userAgentSuffix, build: configuration.build,
-            queries: configuration.queries, origin: origin, probes: configuration.probes)
+            queries: configuration.queries, origin: origin, probes: configuration.probes,
+            extensions: ShellExtensions.offered(adding: configuration.extensions))
         adopt(screen)
         return screen
     }
@@ -2091,7 +2101,7 @@ public final class ShellStackModel: ObservableObject {
             + lanes.compactMap(\.inspector)
         // Dictation goes on in the background: the app is put away, not
         // the screen (protocol: "Dictation").
-        for screen in allScreens + offscreen { screen.setSuspended(suspended, keepsDictation: true) }
+        for screen in allScreens + offscreen { screen.setSuspended(suspended, wholeApp: true) }
     }
 
     private func adopt(_ screen: ShellScreen) {

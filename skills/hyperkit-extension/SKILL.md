@@ -15,6 +15,8 @@ writing a new one.
 1. Write the protocol section first: the object's methods, each event's
    `type` and fields, what a browser and an older app see. The names are
    forever; get them right on paper.
+   Only one product wants it? Then it is that app's own, in its repository
+   (`configuration.extensions`; docs/extensions.md, "An app's own"): stop here.
 2. The native half, conforming to `ShellExtension`, in
    `Sources/Hyperkit/Extensions/<Name>/`, added to `ShellExtensions.builtIn`.
    `available(in:)` reads a declaration the app already makes (an Info.plist

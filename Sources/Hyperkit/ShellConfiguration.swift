@@ -65,6 +65,15 @@ public struct ShellConfiguration {
     /// all-nil falls through to same-origin/cross-origin defaults.
     public var interceptors: [(URL) -> Decision?] = []
 
+    /// The app's own extensions: what only this product adds to its pages,
+    /// kept in the app's repository (docs/extensions.md, "An app's own").
+    /// Each is offered beside the built-in ones, on every screen, where its
+    /// `available(in:)` says so. Its `kind` has a hyphen in it
+    /// ("acme-printer"), which no name of Hyperkit's ever has, so neither
+    /// takes the other's messages; one without is not offered. Set before
+    /// the stack is made: a screen's page has its objects from the start.
+    public var extensions: [any ShellExtension.Type] = []
+
     /// Runs before the root loads a sheet flow's landing (design doc §3):
     /// what a sheet's web view set in the shared cookie store has to be
     /// visible to the root's web view first, or the root asks for the

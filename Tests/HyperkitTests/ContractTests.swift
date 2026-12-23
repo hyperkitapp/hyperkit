@@ -1460,6 +1460,28 @@ final class LoadingAndWakeTests: XCTestCase {
         again.stop()
     }
 
+    /// A page that has said what it declares is not held for a connection
+    /// that is slow to come: a page a network away waited out the whole
+    /// limit, every time.
+    func testAReadyPageWaitsForItsConnectionOnlyBriefly() async {
+        let limits = (ShellStackModel.arrivalLimit, ShellStackModel.connectionLimit)
+        ShellStackModel.arrivalLimit = .seconds(30)
+        ShellStackModel.connectionLimit = .milliseconds(50)
+        defer { (ShellStackModel.arrivalLimit, ShellStackModel.connectionLimit) = limits }
+        let screen = ShellScreen(origin: URL(string: "https://x.test")!)
+        screen.load(URL(string: "https://x.test/")!)
+        screen.webView(screen.webView, didStartProvisionalNavigation: nil)
+        screen.webView(screen.webView, didCommit: nil)
+        screen.receive(["kind": "loading", "on": true, "reason": "initial"])
+        try? await Task.sleep(for: .milliseconds(200))
+        XCTAssertFalse(screen.arrived, "nothing declared yet: the bar cannot be drawn")
+        screen.receive(["kind": "state", "url": "https://x.test/", "values": [:], "tabs": [], "header": NSNull()])
+        let shown = await eventually(.seconds(5)) { screen.arrived }
+        XCTAssertTrue(shown)
+        XCTAssertFalse(screen.settled, "shown while still connecting")
+        screen.stop()
+    }
+
     /// A page that never connects is shown as it stands after the limit.
     func testAPageThatNeverSettlesIsShownAfterTheLimit() async {
         let limit = ShellStackModel.arrivalLimit
@@ -2138,7 +2160,7 @@ final class ProbeTests: XCTestCase {
         XCTAssertEqual(dictation.held?.map { $0["type"] as? String }, ["state", "transcript"],
                        "levels are dropped and only the newest transcript is kept")
         // The app going away is not the screen going: it keeps hearing.
-        screen.setSuspended(true, keepsDictation: true)
+        screen.setSuspended(true, wholeApp: true)
         dictation.awayChanged(false)
         XCTAssertNil(dictation.held)
         for _ in 0..<40 {
@@ -3615,11 +3637,62 @@ final class ExtensionTests: XCTestCase {
         screen.receive(["kind": "dictation", "op": "start"])
         XCTAssertEqual(echo.heard, ["hello"], "a message reaches the extension of its kind, and no other")
 
-        screen.setSuspended(true, keepsDictation: false)
-        screen.setSuspended(false, keepsDictation: false)
+        screen.setSuspended(true, wholeApp: false)
+        screen.setSuspended(false, wholeApp: false)
         XCTAssertEqual(echo.shownCount, 1, "told once its screen is back in view")
-        screen.setSuspended(false, keepsDictation: true)
+        screen.setSuspended(false, wholeApp: true)
         XCTAssertEqual(echo.shownCount, 1, "the whole app coming back is not its screen coming back")
+    }
+
+    func testAnAppsOwnExtensionIsOnEveryScreenAndTakesNoNameOfHyperkits() throws {
+        final class Own: ShellExtension {
+            static let kind = "acme-printer"
+            nonisolated static func available(in bundle: Bundle) -> Bool { true }
+            static let script = "window.acmePrinter = {};"
+            var heard = 0
+            init(page: WKWebView) {}
+            func receive(_ message: [String: Any]) { heard += 1 }
+        }
+        final class Taking: ShellExtension {
+            static let kind = "navigate"
+            nonisolated static func available(in bundle: Bundle) -> Bool { true }
+            static let script = ""
+            init(page: WKWebView) {}
+            func receive(_ message: [String: Any]) {}
+        }
+        final class Elsewhere: ShellExtension {
+            static let kind = "acme-camera"
+            nonisolated static func available(in bundle: Bundle) -> Bool { false }
+            static let script = ""
+            init(page: WKWebView) {}
+            func receive(_ message: [String: Any]) {}
+        }
+        let built = ShellExtensions.available().map { $0.kind }
+        XCTAssertEqual(ShellExtensions.offered(adding: []).map { $0.kind }, built, "none added: the built-in ones, as before")
+        XCTAssertEqual(ShellExtensions.offered(adding: [Own.self, Own.self, Taking.self, Elsewhere.self]).map { $0.kind },
+                       built + ["acme-printer"], "once, never a name of Hyperkit's, only where the app can offer it")
+
+        var configuration = ShellConfiguration()
+        configuration.extensions = [Own.self]
+        let model = ShellStackModel(origin: URL(string: "https://x.test")!, configuration: configuration)
+        let own = try XCTUnwrap(model.root.extension(Own.self))
+        model.root.receive(["kind": "acme-printer", "op": "print"])
+        XCTAssertEqual(own.heard, 1)
+        model.root.receive(["kind": "navigate", "href": "https://x.test/a/b", "present": "push"])
+        let pushed = try XCTUnwrap(model.visible.path.last)
+        XCTAssertNotNil(pushed.extension(Own.self), "a pushed screen has it too")
+    }
+
+    func testTheCoreNamesNoExtension() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        for file in ["ShellStack", "ShellScreen", "ShellBridge", "ShellConfiguration"] {
+            let source = try String(contentsOf: root.appendingPathComponent("Sources/Hyperkit/\(file).swift"), encoding: .utf8)
+            let code = source.split(separator: "\n").filter { !$0.drop(while: { $0 == " " }).hasPrefix("//") }.joined(separator: "\n")
+            for name in ["ShellDictation", "ShellPurchases", "ShellMicrophones"] {
+                XCTAssertFalse(code.contains(name), "\(file) names \(name)")
+            }
+        }
     }
 
     func testDictationEndsItselfAfterSilenceUnlessThePageSaysOtherwise() {

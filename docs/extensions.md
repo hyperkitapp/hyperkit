@@ -92,7 +92,28 @@ working. The module names no app: what is an app's own
 options and hooks. Its stylesheet is what the UI needs to work plus a plain
 look; an app restyles it.
 
-## Adding one
+## An app's own
+
+What only one product wants stays in that product's repository. Its app writes
+a `ShellExtension` as above and names it before it makes the stack:
+
+```swift
+configuration.extensions = [LabelPrinter.self]
+```
+
+- **Its `kind` has a hyphen in it** (`acme-printer`), which no name of
+  Hyperkit's ever has, so neither can take the other's messages, now or in a
+  later release. One without a hyphen is not offered.
+- The object, the event and the class follow the kind: `window.acmePrinter`,
+  `shell:acme-printer`, `shell-acme-printer`. They are a contract between that
+  app and its server, and are as permanent there as Hyperkit's are here.
+- An app that only needs to act on a link, with nothing to answer the page,
+  wants an interceptor (`configuration.interceptors`), not an extension.
+
+When a second app wants it unchanged, it moves here and becomes a built-in
+one, under a name of its own.
+
+## Adding a built-in one
 
 1. The native half under `Sources/Hyperkit/Extensions/<Name>/`, conforming to
    `ShellExtension`, added to `ShellExtensions.builtIn`.
