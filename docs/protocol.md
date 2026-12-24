@@ -549,7 +549,7 @@ Pushed titles and sheets keep their existing spacing.
 |---|---|
 | `<meta name="shell:title" content="...">` | the document's title. Falls back to `<title>`. A wide window's bar says it (below); a phone's says it when the page's header has no title. |
 | `data-shell-heading` | the page's large heading; with none, the first `<h1>` drawn larger than 8 by 8 pixels. While it is on screen and its words are the bar's title (case aside), the bar's title stays blank, and it fills in as the heading scrolls away. A heading with other words leaves the title alone. |
-| `data-shell-mark` | inside that header (below): a picture beside the bar's title |
+| `data-shell-mark` | inside that header (below): a picture beside the bar's title. On a phone it also moves the title from the bar's centre to its leading edge, beside the button there (0.44.1); a sheet's stays centred. |
 | `data-shell-chrome="header"` | your own header. The app hides nothing: hide it in your CSS under `.shell-toolbar` (section 2). |
 | `data-shell-title` | inside that header: the title element. Its text is the bar's title on a phone, and in an iPad's sheet or popover. A value on the header element itself (`<header data-shell-chrome="header" data-shell-title="Harbor">`) wins over it. |
 | `data-shell-subtitle` | inside that header: the line under the title, drawn under it on a phone |

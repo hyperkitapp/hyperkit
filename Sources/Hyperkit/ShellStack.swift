@@ -2902,6 +2902,21 @@ struct WideTitleWidth: ViewModifier {
     }
 }
 
+/// The bar's middle item, asking for the whole window and taking what the bar
+/// has between its buttons, with its words at the leading edge.
+private struct FillsMiddle: ViewModifier {
+    let on: Bool
+    let width: CGFloat
+
+    func body(content: Content) -> some View {
+        if on {
+            content.frame(minWidth: 0, idealWidth: width, maxWidth: .infinity, alignment: .leading)
+        } else {
+            content
+        }
+    }
+}
+
 /// No wider than `max`, and no wider than what is inside. `frame(maxWidth:)`
 /// also grows to the width it is offered, which left a short title centred
 /// in a wide box and its mark stranded far to its left.
@@ -3077,7 +3092,8 @@ struct ScreenChrome: ViewModifier {
     }
 
     /// Where the title stands. On a phone, centred, with the way back at
-    /// the leading edge and the page's action at the trailing one. On a wide
+    /// the leading edge and the page's action at the trailing one; with a
+    /// mark beside it, from the leading button on (`titleFills`). On a wide
     /// window, leading, over the content it names, as a Mac app's window
     /// titles its content column, not the window (2026-12-10: centred over
     /// the whole window it stood over nothing in particular).
@@ -3094,6 +3110,23 @@ struct ScreenChrome: ViewModifier {
     /// A wide window's title stands at the leading edge, over the column it
     /// names.
     private var titleLeads: Bool { wideBar }
+
+    /// A phone's title with a mark starts right after the bar's leading
+    /// button: the mark, the name and its line are who or what the page is,
+    /// as a conversation's are, and centred between a round button and a
+    /// wider group of the page's own they stood off to one side with a gap
+    /// before them. It is still the bar's middle item, filling the middle,
+    /// so the bar itself keeps a long name off the buttons on either side;
+    /// as a leading item it stood before the button, a few points wide. By
+    /// the mark declared, not the one drawn, so the title keeps its place as
+    /// the page scrolls. A sheet's stays centred over it.
+    private var titleFills: Bool {
+        #if os(iOS)
+        !wideBar && screen.mark != nil && !presented
+        #else
+        false
+        #endif
+    }
 
     /// Whether the bar's middle is the section switch.
     private var switchShown: Bool { model.sectionSwitchShown(presented: presented) }
@@ -3112,7 +3145,7 @@ struct ScreenChrome: ViewModifier {
         #endif
     }
 
-    private var titleAlignment: HorizontalAlignment { titleLeads || marked ? .leading : .center }
+    private var titleAlignment: HorizontalAlignment { titleLeads || titleFills || marked ? .leading : .center }
     /// The place's mark stands beside the title: the title and its line
     /// then start at the mark, and the three are centred as one block. Each
     /// line centred on its own left the mark hanging off whichever was longer.
@@ -3160,6 +3193,7 @@ struct ScreenChrome: ViewModifier {
                     TitlePopover(screen: shown, model: model)
                 }
             }
+            .modifier(FillsMiddle(on: titleFills, width: container.width))
     }
 
     @ViewBuilder private var titleButton: some View {
@@ -3223,13 +3257,13 @@ struct ScreenChrome: ViewModifier {
                 .opacity(headingShown ? 0 : 1)
                 // A phone's centred title stays between the bar's buttons:
                 // a long one ran over ‹ (pushed, in a sheet).
-                .modifier(CappedWidth(max: wideBar ? nil : Self.compactTitleWidth(container.width) - markRoom))
+                .modifier(CappedWidth(max: wideBar || titleFills ? nil : Self.compactTitleWidth(container.width) - markRoom))
                 // The page's line under the title (an agent's state),
                 // on every window: it is what the title is doing now.
                 if let sub = header?.subtitle, !sub.isEmpty {
                     Text(sub).font(type.font(.caption)).foregroundStyle(Color.secondary)
                         .lineLimit(1).truncationMode(.tail)
-                        .modifier(CappedWidth(max: wideBar ? 320 : Self.compactTitleWidth(container.width) - markRoom))
+                        .modifier(CappedWidth(max: titleFills ? nil : wideBar ? 320 : Self.compactTitleWidth(container.width) - markRoom))
                 }
             }
         }

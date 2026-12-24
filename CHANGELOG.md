@@ -6,6 +6,10 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## 0.44
 
+- **0.44.1** On a phone a title with a mark (`data-shell-mark`) starts at the
+  bar's leading edge, right after the button there, and runs up to the page's
+  own items. A plain title, and a sheet's, stay centred. Nothing on the wire
+  changes.
 - **0.44.0** On an iPhone or iPad a tap on the status bar takes the page to its
   top, and so does a double tap on the bar. It works for a page that scrolls
   inside an element too. The element hears `shell:top` first and can prevent

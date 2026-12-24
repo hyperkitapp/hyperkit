@@ -4139,6 +4139,10 @@ final class ExtensionTests: XCTestCase {
         XCTAssertTrue(stack.contains(".toolbar(removing: titleLeads && model.barTitleRemoved(presented: presented) ? .title : nil)"))
         XCTAssertTrue(stack.contains("titleLeads ? .topBarLeading : .principal"))
         XCTAssertTrue(stack.contains("ToolbarItem(placement: titlePlacement) { titleControl }"))
+        // A phone's title with a mark is the bar's middle item still, filling
+        // it from the leading button on; a sheet's and a plain one are centred.
+        XCTAssertTrue(stack.contains("!wideBar && screen.mark != nil && !presented"))
+        XCTAssertTrue(stack.contains(".modifier(FillsMiddle(on: titleFills, width: container.width))"))
         // A root with no header has the bar too, once its page has spoken
         // (not from the first frame: an iPad's middle column came out white).
         XCTAssertTrue(stack.contains("pushed || header != nil || screen.state != nil"))
