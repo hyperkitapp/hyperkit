@@ -2343,6 +2343,13 @@ public struct ShellStack: View {
     }
 
     public var body: some View {
+        stands
+            #if os(macOS)
+            .background { TitlebarDoubleClick().frame(width: 0, height: 0) }
+            #endif
+    }
+
+    private var stands: some View {
         GeometryReader { container in
         ZStack(alignment: .bottom) {
             // Every lane's NavigationStack stays ALIVE — visibility is
@@ -2630,6 +2637,10 @@ struct LaneView: View {
                     .navigationSplitViewColumnWidth(min: 220, ideal: 280, max: 440)
                     .id(ObjectIdentifier(sidebar))
                     .modifier(PaneItems(pane: sidebar, model: model, active: lane.id == model.visibleLaneID))
+                    // The platform's own fold button comes with the split,
+                    // before there is anything to fold: at launch it stood
+                    // alone in the bar of an empty window.
+                    .toolbar(removing: model.veils(lane) ? .sidebarToggle : nil)
             } detail: {
                 // The page between the columns keeps room to be read: past
                 // this the window grows or a column gives way, never it.

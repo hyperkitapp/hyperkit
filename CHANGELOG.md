@@ -6,6 +6,11 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## 0.43
 
+- **0.43.1** Double-clicking a Mac window's bar zooms the window anywhere along
+  it, or does what the person chose in System Settings. Beside the bar's items
+  the click used to go through to the page underneath.
+- The sidebar's fold button waits for the page. At launch it stood alone in the
+  bar of an empty window. Nothing on the wire changes.
 - **0.43.0** A Mac window is titled by the tab in view. Every tab lives on in
   the one window, and one left behind could keep its own title there.
 - `shellWalk` drives a debug build from its launch line: open a page, press

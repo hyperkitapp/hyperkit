@@ -94,6 +94,12 @@ identifier the app keeps (for example a `@SceneStorage` UUID), before
 4. Quit and reopen: each restored window opens at its own place if per-window
    defaults are set.
 
+5. Double-click the bar over the sidebar, beside the title and between the
+   items: the window zooms each time. The page runs under the bar, so a click
+   beside an item can land on the web view.
+6. Launch against a page that takes two seconds: the bar holds nothing until
+   it is there.
+
 ## Repeated layout
 
 For a constraint exception, count `NSWindow.updateConstraintsIfNeeded()`
