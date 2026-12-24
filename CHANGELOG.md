@@ -4,6 +4,13 @@ Each release is a git tag. Newest first. The commit a tag points at has the
 long version. A release sets the same version in `elixir/mix.exs` and
 `elixir/package.json`; CI fails when they differ.
 
+## 0.44
+
+- **0.44.0** On an iPhone or iPad a tap on the status bar takes the page to its
+  top, and so does a double tap on the bar. It works for a page that scrolls
+  inside an element too. The element hears `shell:top` first and can prevent
+  it. An older app never sends it.
+
 ## 0.43
 
 - **0.43.1** Double-clicking a Mac window's bar zooms the window anywhere along

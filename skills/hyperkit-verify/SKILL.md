@@ -40,6 +40,9 @@ Walk `docs/protocol.md` section 9, in order, and screenshot each:
 - Held links: a link that says how it opens previews its page when pressed
   and held, opens there when the preview is tapped, and opens nothing when
   let go (see `hyperkit-held-links` for the full walk).
+- Scroll down, then tap the status bar; again, then double-tap the title. Both
+  go to the top, on a root, a pushed screen, a sheet and a page that scrolls
+  inside an element. One tap on the bar moves nothing.
 - Light and dark: the bar's colours, `accent-color` tint, the launch colour.
 - A wide window (iPad landscape or Mac): the toolbar has the title, the
   sections and every item the page declares; no header of the page's shows.

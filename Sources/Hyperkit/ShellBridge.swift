@@ -693,6 +693,32 @@ public enum ShellBridge {
         if (a) { clickFromBar(a, "title"); }
       };
 
+      // The person asked for the top (the status bar tapped, the bar tapped
+      // twice): what scrolls under the middle of the page goes there, the
+      // outermost that is not at its top, whether the document scrolls or an
+      // element does. That element is told first (`shell:top`, which
+      // bubbles): a page that follows its end lets go, and one that knows
+      // better prevents it and does its own.
+      window.__lvShellTop = function() {
+        var root = document.scrollingElement || document.documentElement;
+        var found = root.scrollTop > 0 ? root : null;
+        var at = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
+        for (; at && at !== document.body && at !== root; at = at.parentElement) {
+          if (at.scrollHeight <= at.clientHeight || !/auto|scroll/.test(getComputedStyle(at).overflowY)) { continue; }
+          var top = startOf(at);
+          if (Math.abs(at.scrollTop - top) >= 1 && found !== root) { found = at; }
+        }
+        if (!found) { return; }
+        if (!found.dispatchEvent(new CustomEvent("shell:top", { bubbles: true, cancelable: true }))) { return; }
+        var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        found.scrollTo({ top: startOf(found), behavior: still ? "instant" : "smooth" });
+      };
+      // Where an element's top is: 0, but for one laid out from its foot,
+      // whose scrolling counts back from there.
+      function startOf(el) {
+        return getComputedStyle(el).flexDirection === "column-reverse" ? el.clientHeight - el.scrollHeight : 0;
+      }
+
       // An item chosen from the title's menu: click the menu's own link
       // with that href, which resolves as a finger's click would.
       window.__lvShellMenu = function(href) {

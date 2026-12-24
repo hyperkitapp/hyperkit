@@ -1085,6 +1085,18 @@ When a non-patch `phx:navigate` arrives, the script removes
 metas spoke for the page as first served. The new page says its presentation with `data-shell-present` in its
 body.
 
+### Back to the top
+
+On an iPhone or iPad a tap on the status bar, or a double tap on the bar, takes
+the page to its top (0.44.0). The page declares nothing: what scrolls under the
+middle of the page goes, whether that is the document or an element with
+`overflow-y: auto`. A button in the bar keeps its own taps.
+
+What is about to scroll is sent `shell:top` first, a cancelable event that
+bubbles. A list that follows its newest entry lets go when it hears it, or new
+output takes it straight back down. Call `preventDefault()` to do something else.
+A browser and an older app never send it.
+
 ### Screens that are not showing
 
 A screen that is covered, or in a tab that is not selected, is told to let go

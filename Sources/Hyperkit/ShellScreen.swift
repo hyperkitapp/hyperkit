@@ -395,6 +395,9 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
         webView.isOpaque = false
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
+        // One view takes the status bar's tap for the screen in view
+        // (`ScrollToTop`): two that would, and the system asks neither.
+        webView.scrollView.scrollsToTop = false
         #else
         webView.setValue(false, forKey: "drawsBackground")
         #endif
@@ -658,6 +661,12 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
     /// `data-shell` says how it opens.
     public func activateTitle() {
         webView.evaluateJavaScript("window.__lvShellTitle()")
+    }
+
+    /// To the top of the page, whatever in it scrolls: what a tap on the
+    /// status bar and a double tap on the bar ask for (iOS).
+    public func scrollToTop() {
+        webView.evaluateJavaScript("window.__lvShellTop()")
     }
 
     /// An item chosen from the title's menu: click the menu's link with

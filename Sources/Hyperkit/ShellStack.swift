@@ -3297,6 +3297,9 @@ struct ScreenChrome: ViewModifier {
                     chromeItems
                 }
             }
+            #if os(iOS)
+            .background { if active { ScrollToTop(screen: screen) } }
+            #endif
     }
 
     @ToolbarContentBuilder private var chromeItems: some ToolbarContent {
