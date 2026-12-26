@@ -1,9 +1,11 @@
 <section class="section page-head">
+  <div class="illustrated">
   <header class="section-head">
-    <p class="num">How it works</p>
     <h1 id="page-title">How Hyperkit works</h1>
-    <p>The page declares its native frame with attributes, meta tags and headers a browser ignores. The app reads them from two places, resolves them in one, and draws the platform's own chrome.</p>
+    <p>Follow a tap from an HTML link to a native screen. The server supplies the URL and tells the app how to open it. WebKit loads the page inside a SwiftUI view.</p>
   </header>
+  <img src="{{base}}img/horse-link.webp" width="1100" height="550" alt="A robot horse lasers a blue underlined link and opens seven browser windows.">
+  </div>
 </section>
 
 <!-- §2. The two decisions the whole thing rests on, and how they differ
@@ -12,19 +14,19 @@
 <section class="section" aria-labelledby="bets-title">
   <header class="section-head">
     <p class="num">§1</p>
-    <h2 id="bets-title">Two decisions</h2>
+    <h2 id="bets-title">Who draws what?</h2>
   </header>
   <div class="bets">
     <article class="bet">
-      <p class="bet-label">The web view stays</p>
-      <h3>Only the chrome goes native</h3>
-      <p>Reimplementing a view layer means chasing every control and every platform release. The frame around a page is small and bounded: a tab bar, a stack, sheets, a toolbar. That is the part a person feels as "native", and it maps onto a handful of SwiftUI containers.</p>
+      <p class="bet-label">WebKit and SwiftUI</p>
+      <h3>The page stays HTML</h3>
+      <p>Open a checkout sheet. WebKit draws the basket, prices and payment form using your existing HTML and CSS. SwiftUI draws the sheet around them and handles the swipe to dismiss it.</p>
       <p class="aside">LiveView Native renders SwiftUI from LiveView templates instead of HTML. Hyperkit keeps the HTML.</p>
     </article>
     <article class="bet">
-      <p class="bet-label">The server declares</p>
-      <h3>The client never routes</h3>
-      <p>The declaration travels with the response it describes: an attribute, a meta tag or a header. There is no route table in the app to keep in step with the server, so a new screen, or a new way to present one, is a deploy.</p>
+      <p class="bet-label">Navigation</p>
+      <h3>The server picks the URL</h3>
+      <p>The Checkout link carries both the destination and <code>data-shell="sheet"</code>. The server can also request a sheet in the HTTP response. Either way, the app doesn’t need its own route table.</p>
       <p class="aside">Hotwire Native also keeps HTML, and maps URL patterns to presentations in a path configuration, bundled with the app and fetched from the server. Hyperkit has no second router.</p>
     </article>
   </div>

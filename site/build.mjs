@@ -57,7 +57,7 @@ const HOME = {
   path: "", template: "index.html", label: "Open source", nav: "home",
   title: "Hyperkit: native apps from the HTML you already render",
   og_title: "Native apps from the HTML you already render",
-  description: "Your pages stay HTML in a web view. The tab bar, navigation stacks, sheets, toolbar, sidebar and Mac windows are drawn by SwiftUI, from attributes a browser ignores.",
+  description: "Hyperkit puts your web app on iPhone, iPad and Mac. WebKit renders your pages. SwiftUI builds the tabs, toolbars and sheets from attributes in your HTML.",
 };
 
 // The other pages written as HTML templates.
@@ -65,7 +65,7 @@ const PAGES = [
   HOME,
   { path: "how-it-works/", template: "how.html", label: "How it works", nav: "how",
     title: "How Hyperkit works", og_title: "How Hyperkit works",
-    description: "The page declares its native frame with attributes, meta tags and headers a browser ignores. The app reads them from two places, resolves them in one, and draws the platform's own chrome." },
+    description: "Follow a tap from an HTML link to a native screen. The server supplies the URL and tells the app how to open it. WebKit loads the page inside a SwiftUI view." },
   { path: "start/", template: "start.html", label: "Quick start", nav: "start",
     title: "Quick start · Hyperkit", og_title: "From a web app to a running app",
     description: "Hand the work to a coding agent with one prompt, or add the package, write the app and mark up what your server already renders." },
@@ -230,16 +230,18 @@ FEATURES.forEach((f, n) => {
 });
 {
   const content = `<section class="section page-head">
+  <div class="illustrated">
   <header class="section-head">
-    <p class="num">Features</p>
-    <h1 id="page-title">What a page can declare</h1>
-    <p>Each one is told through the same app, a grocery delivery service, and each one is something a browser ignores.</p>
+    <h1 id="page-title">Inside a grocery app</h1>
+    <p>Follow a grocery order from the produce aisle to pickup. See how tabs, sheets and toolbar buttons work along the way.</p>
   </header>
+  <img src="${BASE}img/horse-hoop.webp" width="1100" height="550" alt="A robot horse jumps through a flaming hoop and pops a balloon with its laser eyes.">
+  </div>
   <div class="bets features">
 ${featureCards}
   </div>
 </section>`;
-  const page = { path: "features/", label: "Features", nav: "features", title: "Features · Hyperkit", og_title: "What a page can declare",
+  const page = { path: "features/", label: "Features", nav: "features", title: "Features · Hyperkit", og_title: "Inside a grocery app",
     description: "Tabs, the bar, sheets and windows, previews, warm screens, panes, pictures and files, dictation and purchases, each declared by the page." };
   write(page.path, layout({ ...page, og_sub: page.description, body_class: "page" }, content));
   built.push(page.path);

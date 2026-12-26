@@ -1,33 +1,33 @@
-<!-- The opening: what it is, in one sentence a stranger understands, then
-     the two lines of code that make it real. -->
 <section class="hero grid-ground">
   <div class="hero-copy">
-    <p class="kicker"><span class="dot" aria-hidden="true"></span>Open source · MIT</p>
+    <p class="kicker">Swift package · MIT license</p>
     <h1>Native apps from the HTML you already render</h1>
-    <p class="lede">Your pages stay HTML in a web view. The tab bar, navigation stacks, sheets, toolbar, sidebar and Mac windows are drawn by SwiftUI, from attributes a browser ignores. A new screen ships with a deploy, not an App Store review.</p>
+    <p class="lede">Hyperkit puts your web app on iPhone, iPad and Mac. WebKit renders your pages. SwiftUI builds the tabs, toolbars and sheets from attributes in your HTML.</p>
     <div class="actions">
       <a class="button" href="{{base}}start/">Quick start</a>
       <a class="button quiet" href="{{base}}how-it-works/">How it works</a>
     </div>
-    <p class="specs"><span>Swift package</span><span>iOS 26</span><span>iPadOS 26</span><span>macOS 26</span><span>Any server</span><span>Phoenix LiveView 1.1+</span></p>
+    <p class="specs">Requires iOS 26, iPadOS 26 or macOS 26.</p>
   </div>
 
   <div class="hero-code">
-    <img class="perch horse" src="{{base}}img/laser-horse.webp" alt="A clay-orange robot horse standing on the code window, firing two red laser beams from the eyes on its screen." width="1100" height="736">
+    <img class="horse" src="{{base}}img/horse-sdk.webp" alt="A robot horse blasts a stack of SDK boxes with its laser eyes. Out flies a rubber duck." width="1100" height="550" fetchpriority="high">
     <figure class="window">
-      <figcaption class="window-bar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>layouts/app.html.heex</figcaption>
-<pre><code><span class="c">&lt;!-- A browser ignores every attribute here. --&gt;</span>
-<span class="t">&lt;nav</span> <span class="a">data-shell-tabs</span><span class="t">&gt;</span>
-  <span class="t">&lt;a</span> <span class="a">href</span>=<span class="s">"/inbox"</span> <span class="a">data-shell-tab</span>=<span class="s">"inbox"</span>
+      <figcaption class="window-bar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>navigation.html</figcaption>
+<pre><code><span class="t">&lt;nav</span> <span class="a">data-shell-tabs</span><span class="t">&gt;</span>
+  <span class="t">&lt;a</span> <span class="a">href</span>=<span class="s">"/inbox"</span>
+     <span class="a">data-shell-tab</span>=<span class="s">"inbox"</span>
      <span class="a">data-shell-icon</span>=<span class="s">"bubble"</span><span class="t">&gt;</span>Inbox<span class="t">&lt;/a&gt;</span>
-  <span class="t">&lt;a</span> <span class="a">href</span>=<span class="s">"/settings"</span> <span class="a">data-shell-tab</span>=<span class="s">"settings"</span>
+  <span class="t">&lt;a</span> <span class="a">href</span>=<span class="s">"/settings"</span>
+     <span class="a">data-shell-tab</span>=<span class="s">"settings"</span>
      <span class="a">data-shell-icon</span>=<span class="s">"gear"</span><span class="t">&gt;</span>Settings<span class="t">&lt;/a&gt;</span>
 <span class="t">&lt;/nav&gt;</span>
 
-<span class="t">&lt;a</span> <span class="a">href</span>=<span class="s">"/billing"</span> <span class="a">data-shell</span>=<span class="s">"sheet"</span><span class="t">&gt;</span>Billing<span class="t">&lt;/a&gt;</span></code></pre>
+<span class="t">&lt;a</span> <span class="a">href</span>=<span class="s">"/billing"</span>
+   <span class="a">data-shell</span>=<span class="s">"sheet"</span><span class="t">&gt;</span>Billing<span class="t">&lt;/a&gt;</span></code></pre>
     </figure>
-    <p class="note">That <code>nav</code> becomes a glass tab bar. That link opens as a native sheet.</p>
-    <p class="note salute">The horse is a salute to <a href="https://htmx.org">htmx</a>, which made the case for hypermedia.</p>
+    <p class="note">On iPhone, Inbox and Settings become tabs. Tap Billing and a sheet slides up. In Safari, all three links open as usual.</p>
+    <p class="note salute">Laser eyes courtesy of the <a href="https://htmx.org">htmx</a> school of hypermedia.</p>
   </div>
 </section>
 
@@ -36,8 +36,8 @@
 <section class="section" id="how" aria-labelledby="how-title">
   <header class="section-head">
     <p class="num">§1</p>
-    <h2 id="how-title">The page says what its chrome is</h2>
-    <p>This is an iPhone app built on Hyperkit. Everything below the bar is the web page. The three numbered things are native, and each one comes from markup the page already had.</p>
+    <h2 id="how-title">Where the web page ends</h2>
+    <p>Look at the top of this conversation. The messages are HTML. The bar above them is native. Here’s where each part comes from.</p>
   </header>
 
   <div class="annotated">
@@ -53,21 +53,21 @@
 
     <ol class="legend">
       <li>
-        <h3>The title is the page's own</h3>
-        <p>A meta tag names it, and the picture beside it is an element of the page's header. The bar draws both natively.</p>
+        <h3>Title and icon</h3>
+        <p>Hyperkit reads the title from a meta tag and takes the icon from the page header.</p>
 <pre><code><span class="t">&lt;meta</span> <span class="a">name</span>=<span class="s">"shell:title"</span> <span class="a">content</span>=<span class="s">"pg-upgrade"</span><span class="t">&gt;</span>
 <span class="t">&lt;header</span> <span class="a">data-shell-chrome</span>=<span class="s">"header"</span><span class="t">&gt;</span>
   <span class="t">&lt;span</span> <span class="a">data-shell-mark</span><span class="t">&gt;</span>…<span class="t">&lt;/span&gt;</span>
 <span class="t">&lt;/header&gt;</span></code></pre>
       </li>
       <li>
-        <h3>Its links become toolbar buttons</h3>
-        <p>An SF Symbol names the glyph. This one opens the settings as a sheet on a phone and a window of their own on a Mac.</p>
+        <h3>Settings button</h3>
+        <p>The gear is a link. It opens Settings in a sheet on iPhone and a separate window on Mac.</p>
 <pre><code><span class="t">&lt;a</span> <span class="a">href</span>=<span class="s">"/agents/9/settings"</span> <span class="a">data-shell</span>=<span class="s">"window"</span>
    <span class="a">data-shell-item</span>=<span class="s">"action"</span> <span class="a">data-shell-icon</span>=<span class="s">"gear"</span><span class="t">&gt;</span>Settings<span class="t">&lt;/a&gt;</span></code></pre>
       </li>
       <li>
-        <h3>Back is the stack's own</h3>
+        <h3>Back button</h3>
         <p>The link that opened this page pushed it onto the tab's stack. Back returns to the screen beneath, scrolled where it was.</p>
 <pre><code><span class="t">&lt;a</span> <span class="a">href</span>=<span class="s">"/agents/9"</span> <span class="a">data-shell</span>=<span class="s">"push"</span><span class="t">&gt;</span>pg-upgrade<span class="t">&lt;/a&gt;</span></code></pre>
       </li>
@@ -79,16 +79,15 @@
 <section class="section" id="why" aria-labelledby="why-title">
   <header class="section-head">
     <p class="num">§2</p>
-    <h2 id="why-title">The right idea, finished</h2>
-    <p>Turbo showed that a server-rendered app could feel native on a phone. Then it stopped short: a second router in the app, native code for every button, and a set of parts whose names kept changing. Hyperkit takes the same idea all the way, with the tools we have now.</p>
+    <h2 id="why-title">What happens when you change a link?</h2>
+    <p>Suppose Billing moves from <code>/billing</code> to <code>/account/billing</code>. Change the link in your template and deploy. The next time the app loads that page, it follows the new URL.</p>
   </header>
   <ul class="facts">
-    <li><strong>No second router.</strong> There is no path configuration. The link, or the response before the page renders, says how a screen is shown, and the app keeps no list of URLs.</li>
-    <li><strong>No native code per button.</strong> Tabs, toolbar buttons, menus, sidebars, inspectors and Mac windows are attributes on HTML you already render.</li>
-    <li><strong>One contract, written down.</strong> <a href="{{base}}docs/protocol/">The protocol</a> says what every name does in the app, in a browser and in an older app. No name on the wire is ever renamed or removed.</li>
-    <li><strong>Made to be adopted by an agent.</strong> <a href="{{base}}start/">A prompt</a> and a set of skills take an existing web app to a running app, and the same pages can still be checked in a browser.</li>
+    <li><strong>On the server</strong> You choose the URL and how it opens. Keep <code>data-shell="sheet"</code> and Billing still slides up.</li>
+    <li><strong>In the app</strong> Hyperkit follows the link. There’s no second list of routes to update in Swift.</li>
+    <li><strong>In a browser</strong> The same link works with a click, a middle click or “Open in New Tab.”</li>
+    <li><strong>On older builds</strong> A presentation the app doesn’t recognize opens as an ordinary page. <a href="{{base}}docs/protocol/">Read the protocol</a>.</li>
   </ul>
-  <p class="fit">It is for networked apps, the kind whose data lives on a server and that have to run on the web, a phone and a desktop. A Hyperkit app is your own web browser, built for one website: yours. An app that lives only on the device, or a 3D game, is the wrong job for it.</p>
   <p class="contribute"><a href="{{base}}about/">Why we built it</a> · <a href="{{base}}about/#when-it-fits-and-when-it-does-not">When it fits</a> · <a href="{{base}}articles/hyperkit-and-hotwire-native/">Hyperkit and Hotwire Native, side by side</a></p>
 </section>
 
@@ -96,8 +95,8 @@
 <section class="section" id="features" aria-labelledby="features-title">
   <header class="section-head">
     <p class="num">§3</p>
-    <h2 id="features-title">What a page can declare</h2>
-    <p>Each one is told through the same app, a grocery delivery service, and each one is something a browser ignores.</p>
+    <h2 id="features-title">Inside a grocery app</h2>
+    <p>Follow a grocery order from the produce aisle to pickup. See how tabs, sheets and toolbar buttons work along the way.</p>
   </header>
   <div class="bets features">
 {{{features}}}
@@ -110,7 +109,7 @@
   <header class="section-head">
     <p class="num">§4</p>
     <h2 id="status-title">Status</h2>
-    <p>Hyperkit runs apps in production on iPhone, iPad and the Mac today. It is Apple only: there is no Android app. It is early as a library: the API will move, though the names on the wire will not.</p>
+    <p>Hyperkit runs in production on Apple devices. The Swift API can still change. We keep existing HTML attributes working so older apps can keep talking to your server.</p>
   </header>
   <div class="status">
     <div>
