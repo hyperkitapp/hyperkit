@@ -124,7 +124,13 @@ code { font-family: var(--mono); font-size: 0.88em; }
 .bar-nav a:hover { color: var(--ink); background: var(--sunk); }
 .bar-nav .gh { color: var(--hue-on-fill); background: var(--hue-fill); }
 .bar-nav .gh:hover { color: var(--hue-on-fill); background: var(--hue); }
-@media (max-width: 760px) { .bar-nav a:not(.gh) { display: none; } }
+@media (max-width: 800px) {
+  .bar { gap: 6px; }
+  .bar-nav { gap: 0; font-size: 13px; }
+  .bar-nav a { padding: 12px 7px; }
+  .bar-nav a:not(.gh, .compact) { display: none; }
+}
+@media (max-width: 355px) { .bar-nav .gh { display: none; } }
 
 /* The engineering-sheet ground: the 4px grid, shown at 32px. */
 .grid-ground {
@@ -144,8 +150,7 @@ code { font-family: var(--mono); font-size: 0.88em; }
   border-bottom: 1px solid var(--line);
 }
 @media (max-width: 960px) { .hero { grid-template-columns: minmax(0, 1fr); padding-top: calc(var(--u) * 14); gap: calc(var(--u) * 22); } }
-.kicker { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 calc(var(--u) * 6); font: 500 13px/1 var(--mono); color: var(--ink-2); letter-spacing: 0.02em; padding: 7px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--ground); }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--hue-fill); box-shadow: 0 0 0 3px var(--hue-wash); }
+.kicker { margin: 0 0 20px; color: var(--ink-2); font: 500 14px/1.4 var(--mono); }
 h1 { font: 800 clamp(42px, 6.4vw, 76px)/0.98 var(--display); letter-spacing: -0.045em; margin: 0; text-wrap: balance; }
 .lede { font-size: clamp(18px, 1.6vw, 21px); line-height: 1.55; color: var(--ink-2); max-width: 36em; margin: calc(var(--u) * 6) 0 0; text-wrap: pretty; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: calc(var(--u) * 9); }
@@ -153,15 +158,16 @@ h1 { font: 800 clamp(42px, 6.4vw, 76px)/0.98 var(--display); letter-spacing: -0.
 .button:hover { transform: translateY(-1px); text-decoration: none; }
 .button.quiet { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
 .button.quiet:hover { background: var(--sunk); }
-.specs { display: flex; flex-wrap: wrap; gap: 6px; margin: calc(var(--u) * 9) 0 0; padding: 0; font: 500 12.5px/1 var(--mono); color: var(--ink-3); }
-.specs span { padding: 6px 8px; border: 1px dashed var(--line); border-radius: 6px; }
+.specs { margin: 18px 0 0; color: var(--ink-3); font-size: 14px; }
 
-/* A code window, with the laser horse standing on its top edge by its
-   hooves (the solid figure ends 98.9% down the picture), beams running out
-   to the left and fading before the picture's own edge. */
-.hero-code { position: relative; padding-top: 250px; }
-.perch.horse { position: absolute; z-index: 2; right: 3%; top: 250px; width: min(360px, 82%); height: auto; transform: translateY(-98.6%); pointer-events: none;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22%); mask-image: linear-gradient(to right, transparent 0, #000 22%); }
+.horse { width: min(96%, 510px); margin: 0 auto; transform: translateY(3%); position: relative; }
+.illustrated { display: grid; grid-template-columns: 3fr 2fr; align-items: center; gap: 32px; }
+.illustrated img, .prose .anchor-horse { width: min(100%, 460px); margin-inline: auto; }
+@media (max-width: 760px) {
+  .illustrated { grid-template-columns: minmax(0, 1fr); }
+  .hero { padding-top: 32px; gap: 36px; }
+  .window pre code { font-size: 12px; padding: 16px 12px; white-space: pre-wrap; }
+}
 .note.salute { margin-top: 6px; font-size: 13px; color: var(--ink-3); }
 .prompt pre { background: var(--code-bg); border-radius: 14px; max-height: 420px; overflow: auto; }
 .prompt pre code { display: block; padding: 22px 24px; padding-right: 24px; font: 13.5px/1.7 var(--mono); color: var(--code-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -173,7 +179,7 @@ h1 { font: 800 clamp(42px, 6.4vw, 76px)/0.98 var(--display); letter-spacing: -0.
 .lights i { width: 10px; height: 10px; border-radius: 50%; background: rgb(255 255 255 / .14); }
 pre { margin: 0; overflow-x: auto; }
 pre code { display: block; font-size: 13.5px; line-height: 1.7; color: var(--code-ink); }
-.window pre code { padding: 18px 20px 20px; }
+@media (min-width: 761px) { .window pre code { padding: 18px 20px 20px; } }
 .c { color: var(--code-dim); font-style: italic; }
 .t { color: var(--code-tag); }
 .a { color: var(--code-attr); }
@@ -452,8 +458,8 @@ html[data-ogplus] .og-card {
 .prose .feature-phone { position: static; max-width: 300px; margin: 32px auto; }
 .prose .feature-phone img { border-radius: 34px; }
 /* A feature's card: its title is the link. */
-.bet h3 a { color: inherit; text-decoration: none; }
-.bet h3 a:hover { text-decoration: underline; }
+.bet h3 a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.bet h3 a:hover { text-decoration-color: currentColor; }
 .bets.features { margin-top: calc(var(--u) * 12); grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 960px) { .bets.features { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .bets.features { grid-template-columns: minmax(0, 1fr); } }

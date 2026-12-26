@@ -1,9 +1,10 @@
 <!-- label: Presentations -->
 # Push, sheet, popover, window
 
-A link says how its page opens. There is no route table in the app and no
-path configuration to keep in step with the server: the word travels with
-the link.
+Tap Citrus to browse the fruit. Tap Checkout to bring up a sheet.
+Both are ordinary links. One extra attribute tells Hyperkit how to open Checkout.
+
+<img class="anchor-horse" src="../../img/horse-anchor.webp" width="1100" height="550" alt="A waterskiing robot horse cuts its towrope with laser eyes. At the other end is an anchor marked &lt;a&gt;.">
 
 ## One trip through the grocery app
 
