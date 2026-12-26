@@ -41,7 +41,7 @@
       <thead><tr><th>Where</th><th>What it holds</th><th>A grocery app</th></tr></thead>
       <tbody>
         <tr><td>Your web app</td><td>What each page is and how it opens. Shipping it is a deploy.</td><td>The tabs, the basket's title, checkout as a sheet, closing it once the order is placed</td></tr>
-        <tr><td>Your native app</td><td>What only your product wants and only a device can do.</td><td>The shop's address, its icon, sign-in with Google, links that start with the shop's own scheme</td></tr>
+        <tr><td>Your native app</td><td>What only your product wants and only a device can do.</td><td>The shop's address, its icon, sign-in with Google, links that start with the shop's own scheme, <a href="{{base}}features/your-own-extension/">an extension of its own</a></td></tr>
         <tr><td>Hyperkit</td><td>What every app like it would otherwise write.</td><td>The bar, the sheet itself, panes on an iPad, the keyboard, opening a courier's site outside</td></tr>
         <tr><td>An extension, in Hyperkit</td><td>What some apps want and most do not. On only where an app declares it.</td><td>Dictating the shopping list, selling a membership. See <a href="#extensions">Extensions</a>.</td></tr>
       </tbody>
@@ -111,7 +111,7 @@
   <header class="section-head">
     <p class="num">§5</p>
     <h2 id="see-title">What it draws</h2>
-    <p>Each part of the vocabulary has a page of its own, told through the same grocery delivery app: <a href="{{base}}features/the-bar/">the bar</a>, <a href="{{base}}features/tabs/">tabs</a>, <a href="{{base}}features/presentations/">sheets, popovers and windows</a>, <a href="{{base}}features/press-and-hold/">previews</a>, <a href="{{base}}features/warm-screens/">warm screens</a>, <a href="{{base}}features/panes/">panes</a>, <a href="{{base}}features/pictures-and-files/">pictures and files</a>, <a href="{{base}}features/dictation/">dictation</a> and <a href="{{base}}features/purchases/">purchases</a>.</p>
+    <p>Each part of the vocabulary has a page of its own, told through the same grocery delivery app: <a href="{{base}}features/the-bar/">the bar</a>, <a href="{{base}}features/tabs/">tabs</a>, <a href="{{base}}features/presentations/">sheets, popovers and windows</a>, <a href="{{base}}features/press-and-hold/">previews</a>, <a href="{{base}}features/warm-screens/">warm screens</a>, <a href="{{base}}features/panes/">panes</a>, <a href="{{base}}features/pictures-and-files/">pictures and files</a>, <a href="{{base}}features/dictation/">dictation</a>, <a href="{{base}}features/purchases/">purchases</a> and <a href="{{base}}features/your-own-extension/">extensions of your own</a>.</p>
   </header>
 </section>
 
@@ -139,8 +139,9 @@
   </header>
   <ul class="facts">
     <li><strong>Dictation.</strong> Speech to text with the device's own models, into any text box. <code>window.shellDictation</code>, on when the app says why it uses the microphone. <a href="{{base}}features/dictation/">More</a></li>
-    <li><strong>Purchases.</strong> The App Store's in-app purchases, for a page that sells something. <code>window.shellPurchases</code>, on in any app bundle.</li>
-    <li><strong>Turned on by what the app already says.</strong> There is no setting: an Info.plist entry, or the app's identity, is enough.</li>
-    <li><strong>A contract like the rest.</strong> Each extension's object and events are in the protocol, and its page's half ships in the Phoenix package. <a href="{{base}}docs/extensions/">How extensions work</a></li>
+    <li><strong>Purchases.</strong> The App Store's in-app purchases, for a page that sells something. <code>window.shellPurchases</code>, on in any app bundle. <a href="{{base}}features/purchases/">More</a></li>
+    <li><strong>Your own.</strong> What only your product wants, written in your app and offered beside these. <a href="{{base}}features/your-own-extension/">More</a></li>
+    <li><strong>Turned on by what the app already says.</strong> The built-in ones have no setting: an Info.plist entry, or the app's identity, is enough.</li>
+    <li><strong>A contract like the rest.</strong> Each built-in extension's object and events are in the protocol, and its page's half ships in the Phoenix package. <a href="{{base}}docs/extensions/">How extensions work</a></li>
   </ul>
 </section>

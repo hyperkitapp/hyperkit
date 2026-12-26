@@ -68,6 +68,22 @@ replaces the page in place, so back still goes to the aisle.
 pressed: the iPhone's haptic, a Mac's trackpad. Keep it for the presses that
 change something.
 
+## Back to the top
+
+Forty reviews down, the customer taps the status bar and the page runs back up
+to the oranges, as it does in any iPhone or iPad app. A double tap on the bar does the
+same. There is nothing to mark up, and it works when the reviews scroll inside
+an element of their own.
+
+What is about to scroll hears about it first. A list that keeps itself at its
+newest entry, such as the driver's messages, lets go when it does:
+
+```js
+messages.addEventListener("shell:top", () => { followNewest = false })
+```
+
+`preventDefault()` on that event keeps the page where it is.
+
 ## In a browser
 
 Every one of these attributes is ignored. The header is the header it always
