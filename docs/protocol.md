@@ -1055,6 +1055,42 @@ With none set, and in an older app, the system judges every certificate, as a
 browser does: a self-signed one fails to load. The server says nothing for
 this; what the app pins is the app's business.
 
+### Requests without a page
+
+Some of what an app does has no page on screen: Siri or a shortcut asking
+where something is, a widget filling itself in. The app makes those requests
+itself (`ShellSession`), with the cookies of the web views, so they arrive as
+the person who is signed in to the pages. There is no token to mint and no
+second way to sign in.
+
+A server needs no new routes for this. The request is for a page it already
+has, with an `Accept` header naming the format wanted, and the user agent the
+app's pages have (section 2):
+
+| The app wants | It asks with | Answer |
+|---|---|---|
+| words, to say or show | `Accept: text/plain` | one or two sentences |
+| a document, to print or keep | `Accept: application/pdf` (or the type) | the file |
+| to change something | the page's own form, posted | whatever the form answers, in the type asked for |
+
+To change something the app loads the page that has the form, and posts the
+form to its own address with the fields the form hides, which is where a
+server puts the token it checks (`authenticity_token`, `_csrf_token`). So
+forgery protection stays on, and the form's checks and limits are the ones a
+person in a browser meets.
+
+When the answer is no, say why in the status, and in words if there are some:
+
+- `401`: nobody is signed in. Redirecting to a sign-in page gives the app
+  HTML where it asked for something else, which it can only call a failure.
+- Any other `4xx` or `5xx` with a `text/plain` body of a sentence: the app
+  says those words. Without one it says that it could not do that.
+
+A cookie the server sets on these answers goes back to the web views. A
+browser never makes these requests, and an app older than this does not
+either. Nothing here is on by default: an app makes them only where its own
+code asks.
+
 A person with more than one account (switching is a link into the other
 account's pages) says whose pages these are:
 

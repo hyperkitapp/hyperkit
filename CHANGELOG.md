@@ -6,6 +6,14 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## Unreleased
 
+- **Requests without a page.** `ShellSession` makes requests as the person
+  signed in to the pages, by borrowing the web views' cookies, for code that
+  has no page: an App Intent run by Siri or Shortcuts, a widget. `get` asks
+  for a page in another format (words to say, a PDF), `submit` fills in a
+  page's own form, hidden token included, and a refusal carries the server's
+  words for Siri to say. A server adds no route and no token; the protocol's
+  "Requests without a page" says what to answer. Walked on a simulator from
+  an app's own code; not yet run by Siri on a device.
 - **Ruby: Rack, Rails and Turbo.** `ruby/` is a gem, `hyperkit-ruby`, in
   layers that each need only the ones beneath. Plain Ruby: `Hyperkit::Client`
   (is this the app, which build) and the declarations as attribute hashes.

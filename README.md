@@ -274,7 +274,7 @@ There are three places, and most work is in the first.
 |---|---|---|
 | **Your web app** | what each page is and how it opens | pages, tabs, titles, which link is a sheet, when a flow is done |
 | **Your native app** | what is only your product's, and only a device can do | the origin, the user agent's product, sign-in with a provider that refuses web views, your URL scheme, the icon, purchases' product ids |
-| **Hyperkit** | what every app of this kind would otherwise write | the bar, sheets, panes, previews, the keyboard, opening links outside |
+| **Hyperkit** | what every app of this kind would otherwise write | the bar, sheets, panes, previews, the keyboard, opening links outside, requests as the signed-in person |
 | **An extension, in Hyperkit** | what some apps want and most do not. It is on only where an app declares it | dictation, purchases |
 
 Ask in that order. If a page can say it, it goes in the page, and shipping it
@@ -284,6 +284,34 @@ your app: as an interceptor when the page has a link and your app acts on it
 when the page asks and is answered (`configuration.extensions`). If a second app would want it unchanged, it
 belongs here: in the core when every app would, as an
 [extension](docs/extensions.md) when some would. Open an issue.
+
+## Siri, Shortcuts and anything else without a page
+
+An App Intent has no page, but it can still ask your server, as the person
+signed in to the pages. `ShellSession` borrows the web views' cookies:
+
+```swift
+struct FindThing: AppIntent {
+    static let title: LocalizedStringResource = "Find Something"
+    @Parameter(title: "What", requestValueDialog: "What are you looking for?") var thing: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let session = await ShellSession(configuration: configuration)
+        let answer = try await session.get(search(for: thing), as: "text/plain")
+        return .result(dialog: IntentDialog(stringLiteral: answer.text))
+    }
+}
+```
+
+The server answers a page it already has in the format asked for, so what
+Siri says is written on the server and changes with a deploy. To change
+something, `session.submit(formAt:fields:as:)` fills in the page's own form.
+When the server says no, `perform` throws what Siri says, in the server's
+words if it sent some. The intents themselves (their names, parameters and
+phrases) are your app's: Apple reads them from the build. The protocol's
+[Requests without a page](docs/protocol.md#requests-without-a-page) says what
+a server does, and the `hyperkit-intents` skill has the order of work.
 
 ## Warm screens
 
@@ -480,6 +508,7 @@ gem "hyperkit-ruby", github: "hyperkitapp/hyperkit", glob: "ruby/*.gemspec"
 - `hyperkit-debug`: finding whether a fault is the page's or the frame's.
 - `hyperkit-perf`: a screen that drags: the probe's reports, its heat map, and what fixes each kind of cost.
 - `hyperkit-ship`: TestFlight builds with Xcode Cloud.
+- `hyperkit-intents`: Siri and Shortcuts for an app: intents that ask the server as the signed-in person.
 - `hyperkit-servers`: a server package's layers, what each runtime is expected to do, how two panes stay in step, and the checks that keep one package from breaking another.
 
 Copy or link the folders into your agent's skills folder (for Claude Code,
