@@ -1,0 +1,6 @@
+pin "hyperkit/shell", to: "hyperkit/shell.js"
+pin "hyperkit/navigation", to: "hyperkit/navigation.js"
+pin "hyperkit/panes", to: "hyperkit/panes.js"
+pin "hyperkit/purchases", to: "hyperkit/purchases.js"
+pin "hyperkit/turbo", to: "hyperkit/turbo.js"
+pin "hyperkit/turbo-rails", to: "hyperkit/turbo-rails.js"

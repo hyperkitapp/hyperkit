@@ -9,9 +9,11 @@ events. Nothing in it is specific to Elixir. A server needs no library to speak
 it, only templates.
 
 **What has been run.** Phoenix LiveView 1.1 is the only server Hyperkit has
-shipped against. The Rails and Laravel sections below are written from the
-protocol and have not been run in an app yet. If you try one, an issue saying
-what happened is the most useful thing you can send.
+shipped against. Rails with Turbo is run in a browser on every change: the
+app's own page scripts, Turbo 8 and the adapter together (section 7). One
+Rails app has been walked in the app on simulators; none has shipped. The Laravel section is written from the
+protocol and has not been run. If you try one, an issue saying what happened
+is the most useful thing you can send.
 
 ## 1. The shape
 
@@ -1089,6 +1091,12 @@ framework dispatches them from a few lines of JavaScript.
 The names carry LiveView's `phx:` prefix because that is where they came from.
 They are the protocol's names now, whatever the server.
 
+`patch` is about the document's `<head>`. LiveView leaves the old `<head>` in
+place when a new page replaces the body, so it says `patch: false` and the
+metas go. A framework that makes the `<head>` the new page's before it speaks
+(Turbo does) says `patch: true` for every navigation: the metas there already
+speak for the page in view, and taking them out would lose what it declares.
+
 After `phx:navigate` the script re-reads every declaration in the document. It
 also re-reads when the DOM changes (child nodes, `aria-current`,
 `aria-selected`, `data-shell-tab`), so a page that swaps its content and
@@ -1516,50 +1524,103 @@ reads that word closes what holds the page, and a browser follows the link.
 
 ### Rails
 
-Not yet run. Full page loads need only the markup. With Turbo Drive, add an
-adapter:
+Run in a browser on every change, and walked in the app on simulators. The
+app's own page scripts, Turbo 8 and the adapter are run together
+(`ruby/test/turbo_test.rb`): a visit, a form that comes back with errors, a
+redirect, back, a link that names a method, and the links the app takes for
+itself. One Rails app (Turbo 8, importmap) has been walked on an iPhone and an
+iPad simulator and opened on a Mac: tabs, pushed screens, the bar's buttons and
+a sidebar pane of its own page. Sheets, forms and Turbo Streams over Action
+Cable have not been walked in an app, and nothing has on a device (section 9).
+
+Full page loads need only the markup. The [Ruby package](../ruby/README.md) is
+in layers that each need only the ones beneath: plain Ruby (who is asking, the
+declarations as attributes), Rack (a middleware, the scripts and styles, the
+probe's endpoint), Rails (helpers, controllers, importmap) and Turbo (the
+adapter):
+
+```ruby
+# Gemfile
+gem "hyperkit-ruby", github: "hyperkitapp/hyperkit", glob: "ruby/*.gemspec"
+```
 
 ```js
-// app/javascript/hyperkit.js
-let first = true
-document.addEventListener("turbo:load", () => {
-  if (first) { first = false; return }   // the first load is a real document
-  window.dispatchEvent(new CustomEvent("phx:navigate", {
-    detail: { href: location.href, patch: false, pop: false }
-  }))
-})
-document.addEventListener("turbo:visit", () =>
-  window.dispatchEvent(new CustomEvent("phx:page-loading-start", { detail: { kind: "redirect" } })))
-document.addEventListener("turbo:render", () =>
-  window.dispatchEvent(new CustomEvent("phx:page-loading-stop")))
+// app/javascript/application.js
+import "@hotwired/turbo-rails"
+import "hyperkit/turbo-rails"
 ```
 
 ```erb
 <%# app/views/layouts/application.html.erb %>
-<nav data-shell-tabs>
-  <%= link_to "Inbox", inbox_path, data: { shell_tab: "inbox", shell_icon: "bubble" },
-        aria: { current: ("page" if current_page?(inbox_path)) } %>
-</nav>
+<head>
+  <%= hyperkit_meta_tags %>
+</head>
+<body>
+  <%= shell_tabs do %>
+    <%= shell_tab "Inbox", id: "inbox", icon: "bubble", href: inbox_path, current: current_page?(inbox_path) %>
+  <% end %>
 ```
 
 ```ruby
 # A flow in a sheet
 class BillingController < ApplicationController
-  before_action { response.headers["X-Shell-Present"] = "sheet" }
+  shell_present :sheet
 end
 ```
 
-A link with Turbo's `data-turbo-method` or rails-ujs's `data-method` names a
-method, and is never pushed for going deeper (section 3, "Links with no
-word"). A build of 0.38.2 or earlier pushes a deeper `data-turbo-method` link
-as a new screen, which loads it with a `GET`; for those builds give such a
-link `data-shell="inline"`.
+The adapter (`hyperkit/turbo`) is written with `hyperkit/navigation`, the
+three calls any framework's adapter makes (`starting`, `navigated`, `stopped`),
+and says
+section 5's events as Turbo works:
 
-Open questions for Rails: Turbo Frames change part of a page without
-`turbo:load`, which the DOM observer should cover; Turbo's own link handling
-runs alongside the script's click handler and the two have not been tried
-together; Action Cable has no `disconnect` and `connect` pair at
-`window.liveSocket` unless you put one there.
+| Turbo | The adapter says |
+|---|---|
+| `turbo:visit` | `phx:page-loading-start`, `kind: "redirect"` |
+| `turbo:load`, after the first | `phx:navigate` with `patch: true`, and `pop: true` for a visit that restores; then `phx:page-loading-stop` |
+| `turbo:submit-start`, `turbo:submit-end` | `phx:page-loading-start` with `kind: "submit"`, then `phx:page-loading-stop` |
+| `turbo:fetch-request-error` | `phx:page-loading-stop` |
+
+What differs from LiveView, and what the package does about it:
+
+- **Turbo replaces the `<head>`.** By `turbo:load` the document's metas are
+  the new page's, so the adapter says `patch: true` (section 5). An adapter
+  that says `patch: false` there, as this page suggested before the package
+  existed, has the app take out the new page's own `shell:present`: a flow in
+  a sheet closes on its second page.
+- **A visit has no response the app can see.** `X-Shell-Present` is read from
+  a document WebKit loads; a Turbo visit is a fetch. Say a page's presentation
+  in the page as well. `shell_present` sets the header and keeps the value for
+  `hyperkit_meta_tags`, which writes `<meta name="shell:present">`.
+- **A form that comes back with errors is no visit.** Turbo renders a `422`
+  in place and fires no `turbo:load`. The page is read again when the round
+  trip stops, and its `<head>` is the response's, so it still says what it
+  said.
+- **The two click handlers do not meet.** The app's runs first, in the capture
+  phase, and stops a click it takes (a link that says how it opens, or one
+  deeper than its page), so Turbo never sees it. Any other link is Turbo's,
+  and the app follows the visit. When the app takes a page somewhere in place
+  (a sidebar row's main pane), it clicks a link, which Turbo visits.
+- **A link that names a method is Turbo's.** `data-turbo-method`, or
+  rails-ujs's `data-method`, is never pushed for going deeper (section 3,
+  "Links with no word"). A build of 0.38.2 or earlier pushes a deeper
+  `data-turbo-method` link as a new screen, which loads it with a `GET`; for
+  those builds give such a link `data-shell="inline"`.
+- **Action Cable stands where the LiveView socket does.** Given Turbo's
+  `cable` (`hyperkit/turbo-rails` gives it), the adapter puts a `disconnect`
+  and `connect` pair at `window.liveSocket` over Turbo Streams' connection.
+  A page with nothing subscribed has no connection, and none is opened for
+  it. Action Cable does not replay what was broadcast while a screen was
+  away, so a page that says `<meta name="turbo-refresh-method" content="morph">`
+  is refreshed when it reconnects. A page that does not morph is left as it
+  is.
+- **A server ends a page with a Turbo Stream.** `Hyperkit::Streams.close(path)`
+  clicks a link that says `data-shell="dismiss"`, as `Hyperkit.Shell.close/2`
+  does for LiveView; `Hyperkit::Streams.open_outside(url)` one that says
+  `external`.
+
+Not tried yet: a Turbo Frame or a Turbo Stream that changes the tabs or the
+header (the DOM observer of section 5 should follow it), and
+`data-turbo-permanent` elements that hold a declaration.
 
 ### Laravel
 
@@ -1611,7 +1672,8 @@ These are in the code today and are honest limits, not design:
 - A screen not showing is told to let go of its connection through
   `window.liveSocket` (section 5), LiveView's name for its socket. The kinds
   of `phx:page-loading-start` the app reads, `redirect` and `error`, are
-  LiveView's too.
+  LiveView's too. Turbo's adapter answers to both: it puts Action Cable's
+  connection at that name and says `redirect` for a visit (section 7).
 - `data-shell-item="account"` is the person, as the first app's header drew
   them (section 3, "The page's header").
 - The header's title and line are still read from elements marked

@@ -14,6 +14,9 @@ Find and write down:
 
 - The framework, and how pages change: full loads, LiveView, Turbo, Livewire,
   Inertia. Anything but LiveView needs the small adapter in protocol section 5.
+  Turbo's is written: the gem in `ruby/` (`hyperkit/turbo-rails`). Use it rather
+  than the events by hand, and read protocol section 7, "Rails", for what
+  differs under Turbo.
 - Where the main navigation and the page header are rendered (one layout, or
   several).
 - How people sign in. Do not touch sessions or cookies without asking.
@@ -63,6 +66,11 @@ open the page in a browser to check.
   `push` is pushed only when it lies beneath that screen's page; beside it
   (`/items/9` to `/items/2`) it loads in place, so the stack does not grow.
 - Same-origin `target="_blank"` pushes; another origin goes outside.
+- **Trap, on Turbo:** a page reached by a Turbo visit has no response the app
+  can see, so `X-Shell-Present` alone is not heard. Say the presentation in the
+  page too (`shell_present` in the controller and `hyperkit_meta_tags` in the
+  layout do both). And never say `patch: false` for a Turbo visit: the app then
+  takes the new page's own `shell:present` out of the `<head>`.
 - A short page in a sheet (a menu of a few rows) can say
   `<meta name="shell:sheet" content="fit">` for a sheet as tall as itself.
   **Trap:** a body sized by the window (`min-height: 100vh`, `h-full`,
