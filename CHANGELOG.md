@@ -4,6 +4,22 @@ Each release is a git tag. Newest first. The commit a tag points at has the
 long version. A release sets the same version in `elixir/mix.exs` and
 `elixir/package.json`; CI fails when they differ.
 
+## Unreleased
+
+- **Rails and Turbo.** `ruby/` is a gem, `hyperkit-rails`, for Rails and Rack
+  apps: `hyperkit/turbo` tells the app when Turbo has changed the page and
+  puts Action Cable's connection where a covered screen lets go of it;
+  helpers, attribute hashes, `shell_present` and the probe's endpoint do what
+  the Elixir package does. Run in a browser with Turbo 8 and the app's own
+  page scripts; not yet walked in an app.
+- The protocol says what `patch` means for a framework that replaces the
+  `<head>`: Turbo says `patch: true`. The adapter this page suggested for
+  Rails said `false`, which made the app take a Turbo page's own
+  `shell:present` out, so a flow in a sheet closed on its second page.
+- `conformance/` holds the cases every server package answers the same way.
+  The Elixir and Ruby suites both read them. Nothing in the app or the Elixir
+  package changes.
+
 ## 0.45
 
 - **0.45.0** The bar follows a live page that changes in place. A label, an

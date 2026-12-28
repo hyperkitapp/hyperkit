@@ -1,6 +1,7 @@
 # Hyperkit
 
-Native chrome for Phoenix LiveView apps on iOS, iPadOS and macOS. Your pages stay
+Native chrome for server-rendered web apps on iOS, iPadOS and macOS: Phoenix
+LiveView, Rails with Turbo, or plain pages from any server. Your pages stay
 HTML in a web view. The frame around them (tab bar, navigation stack, sheets,
 toolbar, back button) is drawn by SwiftUI, from what the server says in the page.
 
@@ -24,9 +25,21 @@ and in a browser.
 ## Requirements
 
 - iOS 26 / macOS 26, Swift 6.2 toolchain
-- A server-rendered app. It is written against Phoenix LiveView 1.1 (it listens for
-  LiveView's `phx:*` events to follow navigation that never touches HTTP), and plain
-  server-rendered pages work the same way.
+- A server-rendered app. Hyperkit follows navigation that never touches HTTP by
+  four window events. LiveView fires them itself, Turbo says them through
+  `hyperkit/turbo`, and plain server-rendered pages need none.
+
+## Servers
+
+| Server | Package | Pages that change without a page load | What has been run |
+|---|---|---|---|
+| Phoenix LiveView | [`elixir/`](elixir/README.md) | LiveView fires the events itself | In production: what Hyperkit is written and tested against |
+| Rails, or any Rack app, with Turbo | [`ruby/`](ruby/README.md) | `hyperkit/turbo`, in the package | In a browser on every change, with Turbo 8 and the app's own page scripts. Not yet walked in an app |
+| Anything else | none needed | the four events, from a few lines of JavaScript ([protocol](docs/protocol.md), section 5) | Written from the protocol |
+
+The markup is the same for all of them, and no package is needed to write it.
+The two packages are held to one set of cases ([`conformance/`](conformance/README.md)),
+so what one says the other says.
 
 ## Install
 
@@ -247,7 +260,8 @@ A screen that is covered or in a hidden tab is disconnected from LiveView and
 reconnected when it shows again, except the few the app keeps connected on
 purpose: warm screens, the drawer, and the last few tab roots (the protocol's
 section 5 lists them). That reads `window.liveSocket`, so keep the
-LiveView socket there, as a generated Phoenix app does.
+LiveView socket there, as a generated Phoenix app does. With Turbo,
+`hyperkit/turbo-rails` puts Action Cable's connection at that name.
 
 Unknown values degrade to an ordinary page load. An old app against a new server is
 a working browser.
@@ -435,6 +449,20 @@ the size the screen needs. The markup needs none of it.
 {:hyperkit, github: "hyperkitapp/hyperkit", sparse: "elixir", tag: "0.39.4"}
 ```
 
+## Rails helpers
+
+[`ruby/`](ruby/README.md) is a small gem for the same things in a Rails or Rack
+app: `hyperkit/turbo`, which tells the app when Turbo has changed the page;
+whether a request is from the app and which build; view helpers and plain
+attribute hashes (for Phlex and components) for the tabs, the header, the
+title's menu, the panes and the probe; `shell_present` and
+`shell_minimum_build` in controllers; and a Rack app that keeps the probe's
+reports. The markup needs none of it.
+
+```ruby
+gem "hyperkit-rails", github: "hyperkitapp/hyperkit", glob: "ruby/*.gemspec"
+```
+
 ## Agent skills
 
 [`skills/`](skills/) holds procedures for a coding agent, one folder each with a
@@ -472,10 +500,13 @@ published yet.
 
 ```bash
 swift test
-cd elixir && mix test   # the Phoenix helpers
+cd elixir && mix test                  # the Phoenix helpers
+cd ruby && bundle exec rake test        # the Rails helpers and the Turbo adapter
 ```
 
 The contract tests pin what the bridge reports and how the stack resolves it.
+`conformance/` holds the cases both server packages must answer the same way.
+The Ruby suite also runs the app's page scripts and Turbo together in a browser.
 
 ## License
 

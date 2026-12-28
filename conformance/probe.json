@@ -1,0 +1,12 @@
+{
+  "report": {"v": 1, "url": "https://shop.test/basket?promo=1", "at": 1790000000000, "dom": {"nodes": 412}},
+  "page": "/basket",
+  "answers": [
+    {"says": "a report is kept", "method": "POST", "body": "{\"v\":1,\"url\":\"https://shop.test/basket\"}", "status": 204},
+    {"says": "a report of another version is dropped", "method": "POST", "body": "{\"v\":2,\"url\":\"https://shop.test/basket\"}", "status": 422},
+    {"says": "a body that is not JSON is refused", "method": "POST", "body": "not json", "status": 400},
+    {"says": "a body that is not an object is refused", "method": "POST", "body": "[1,2]", "status": 400},
+    {"says": "the newest reports are read", "method": "GET", "body": null, "status": 200},
+    {"says": "nothing else is taken", "method": "DELETE", "body": null, "status": 405}
+  ]
+}

@@ -1,0 +1,24 @@
+/* What the app draws, the page does not: the rules every app writes, from the
+ * protocol's section 2 and "Panes". Each is under a class only the app puts on
+ * <html>, so a browser is unchanged. Override any of them after this file.
+ *
+ * Left to your page: room for the tab bar, on whatever scrolls:
+ *   main { padding-bottom: var(--shell-inset-bottom, 0px); }
+ * and for the toolbar over a pane:
+ *   padding-top: var(--shell-inset-top, 0px);
+ */
+
+/* Your header: the app's bar, in every window. */
+.shell-toolbar [data-shell-chrome] { display: none; }
+
+/* Your tabs: a phone's tab bar. */
+.shell-native [data-shell-tabs] { display: none; }
+
+/* Your columns: a wide window's own panes. */
+.shell-panes [data-shell-pane] { display: none; }
+
+/* A pane whose buttons stand in the toolbar over it. */
+.shell-pane-items [data-shell-chrome="header"] { display: none; }
+
+/* A sidebar's page is clear, so the platform's material shows through. */
+html.shell-pane-sidebar, html.shell-pane-sidebar body { background: transparent; }

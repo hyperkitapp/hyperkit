@@ -1,0 +1,50 @@
+{
+  "agents": [
+    {"says": "the app, by its product, with its build",
+     "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MyAppShell/14",
+     "product": "MyAppShell", "app": true, "build": 14, "at_least": {"14": true, "15": false, "1": true}},
+    {"says": "an iPad says so after the build",
+     "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) MyAppShell/14 iPad",
+     "product": "MyAppShell", "app": true, "build": 14, "at_least": {"14": true}},
+    {"says": "a browser is not the app",
+     "agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+     "product": "MyAppShell", "app": false, "build": null, "at_least": {"1": false, "0": false}},
+    {"says": "another product is not the app",
+     "agent": "Mozilla/5.0 (iPhone) Mobile/15E148 MyAppShell/14",
+     "product": "OtherShell", "app": false, "build": null, "at_least": {"1": false}},
+    {"says": "no user agent is not the app",
+     "agent": null, "product": "MyAppShell", "app": false, "build": null, "at_least": {"1": false}},
+    {"says": "a product is matched whole, not as the end of a longer name",
+     "agent": "Mozilla/5.0 NotMyAppShell/3", "product": "MyAppShell", "app": false, "build": null, "at_least": {"1": false}},
+    {"says": "a product may start the agent",
+     "agent": "MyAppShell/3", "product": "MyAppShell", "app": true, "build": 3, "at_least": {"3": true}},
+    {"says": "a product may follow a bracket",
+     "agent": "Mozilla/5.0 (MyAppShell/3)", "product": "MyAppShell", "app": true, "build": 3, "at_least": {"4": false}},
+    {"says": "a product with regex characters is taken literally",
+     "agent": "Mozilla/5.0 My.App+/9", "product": "My.App+", "app": true, "build": 9, "at_least": {"9": true}},
+    {"says": "a dot in the product is not any character",
+     "agent": "Mozilla/5.0 MyxApp/9", "product": "My.App", "app": false, "build": null, "at_least": {"1": false}},
+    {"says": "the app with a build that is not a number has no build",
+     "agent": "Mozilla/5.0 MyAppShell/", "product": "MyAppShell", "app": true, "build": null, "at_least": {"0": false}},
+    {"says": "with no product named, the product is Hyperkit",
+     "agent": "Mozilla/5.0 Hyperkit/2", "product": null, "app": true, "build": 2, "at_least": {"2": true}}
+  ],
+  "present": {
+    "header": "x-shell-present",
+    "sent": ["sheet", "popover", "external"],
+    "refused": ["push", "window", "dismiss", "inline", "root", "Sheet", ""]
+  },
+  "minimum_build": {
+    "header": "x-shell-minimum-build",
+    "sent": [0, 12],
+    "refused": [-1, 1.5, "12"]
+  },
+  "close": {
+    "taken": ["/", "/orders?new=1"],
+    "refused": ["https://elsewhere.test/", "//elsewhere.test", "javascript:alert(1)", "orders"]
+  },
+  "open_outside": {
+    "taken": ["https://elsewhere.test/in"],
+    "refused": ["http://elsewhere.test", "/in", "javascript:alert(1)"]
+  }
+}

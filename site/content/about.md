@@ -113,8 +113,10 @@ is no Android app.
 
 It is early. The API will move, though the names on the wire will not.
 
-It was written against Phoenix LiveView first. Rails, Laravel and any other
-server speak the same protocol, with fewer helpers so far.
+It was written against Phoenix LiveView first, and that is where it runs in
+production. Rails with Turbo has a package of its own and is run in a browser
+on every change, though not yet in an app. Laravel and any other server speak
+the same protocol, with no helpers so far.
 
 It is a small project with a small community. [Issues and pull
 requests](https://github.com/hyperkitapp/hyperkit/issues) are how that
