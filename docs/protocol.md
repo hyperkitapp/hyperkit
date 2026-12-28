@@ -954,6 +954,20 @@ const at = shellBus.last.main?.detail.url
 `shellBus` is on `window` from the document's first script, in every screen
 the app shows. A browser has none: check for it.
 
+### Which pane the keys go to
+
+Each pane of a Mac window is a web view of its own. A page that focuses one of
+its fields takes the window's keys with it, from whichever pane had them, so a
+pane handed something over the bus can put the person's typing in its own box:
+
+```js
+form.querySelector("textarea").focus()
+```
+
+From 0.45.0 files dropped on a page from another app also bring the window to
+the front, so what is typed next goes there. Focus the field once the page is
+up: a framework still patching the page in may lose it.
+
 ### A press that is felt
 
 ```html

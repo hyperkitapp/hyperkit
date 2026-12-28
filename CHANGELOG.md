@@ -4,6 +4,18 @@ Each release is a git tag. Newest first. The commit a tag points at has the
 long version. A release sets the same version in `elixir/mix.exs` and
 `elixir/package.json`; CI fails when they differ.
 
+## 0.45
+
+- **0.45.0** The bar follows a live page that changes in place. A label, an
+  icon, an address or the text of a title changed with nothing added or
+  removed was not seen, and the native bar went on saying the old one until
+  something else on the page changed. A page that never rests (an answer
+  being written) is read at least every 600 ms, where it used to wait for a
+  pause.
+- On a Mac, files dropped on a page from another app bring its
+  window to the front, as a click in it would, so what is typed next goes to
+  the page. AppKit leaves the other app in front.
+
 ## 0.44
 
 - **0.44.1** On a phone a title with a mark (`data-shell-mark`) starts at the

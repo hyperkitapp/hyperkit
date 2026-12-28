@@ -810,16 +810,42 @@ public enum ShellBridge {
           });
       } catch (e) {}
 
-      var moT = null;
-      var mo = new MutationObserver(function() {
+      // What the bar shows is read again when the page changes: once it has
+      // rested, or while it goes on changing (an answer being written)
+      // often enough that the bar is never long behind.
+      var moT = null, moSince = null;
+      function settle(rest) {
+        var now = Date.now();
+        if (moSince === null) { moSince = now; }
         clearTimeout(moT);
-        moT = setTimeout(function() { state(); }, 150);
+        moT = setTimeout(function() { moSince = null; state(); },
+                         Math.max(0, Math.min(rest, moSince + 600 - now)));
+      }
+      // The parts whose own text the bar says.
+      var spoken = '[data-shell-chrome="header"], [data-shell-title], [data-shell-subtitle], ' +
+        '[data-shell-heading], [data-shell-item], [data-shell-tabs], [data-shell-menu], ' +
+        '[data-scope-name], [data-scope-sub]';
+      var mo = new MutationObserver(function(records) {
+        for (var i = 0; i < records.length; i++) {
+          if (records[i].type !== "characterData") { return settle(150); }
+          var at = records[i].target.parentElement;
+          if (at && at.closest(spoken)) { return settle(150); }
+        }
       });
 
       function start() {
         mo.observe(document.documentElement, {
-          subtree: true, childList: true,
-          attributes: true, attributeFilter: ["aria-selected", "aria-current", "data-shell-tab", "data-shell-tabs", "data-shell-pane"]
+          subtree: true, childList: true, characterData: true,
+          // Every attribute the bar is read from: a live page changes one
+          // in place, with nothing added or removed.
+          attributes: true, attributeFilter: [
+            "aria-selected", "aria-current", "aria-label", "href",
+            "data-shell-account", "data-shell-href", "data-shell-icon", "data-shell-item",
+            "data-shell-label", "data-shell-pane", "data-shell-place", "data-shell-root",
+            "data-shell-section", "data-shell-section-icon", "data-shell-share",
+            "data-shell-subtitle", "data-shell-tab", "data-shell-tabs", "data-shell-title",
+            "data-shell-toolbar", "data-shell-under"
+          ]
         });
         // A page that grows or shrinks with no node added (a row shown, a
         // picture loaded) says its new height, so a sheet that fits it
@@ -827,8 +853,7 @@ public enum ShellBridge {
         if (window.ResizeObserver && document.body) {
           new ResizeObserver(function() {
             if (pageHeight() === reportedHeight) { return; }
-            clearTimeout(moT);
-            moT = setTimeout(function() { state(); }, 50);
+            settle(50);
           }).observe(document.body);
         }
         state();

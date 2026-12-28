@@ -386,7 +386,11 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
         }
         config.userContentController = controller
 
+        #if os(macOS)
+        webView = PageWebView(frame: .zero, configuration: config)
+        #else
         webView = WKWebView(frame: .zero, configuration: config)
+        #endif
         webView.uiDelegate = uiSink
         // The container paints the page's theme color (ShellScreenView); a
         // transparent web view lets it show through before first paint, so
