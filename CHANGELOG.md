@@ -6,12 +6,19 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## Unreleased
 
-- **Rails and Turbo.** `ruby/` is a gem, `hyperkit-rails`, for Rails and Rack
-  apps: `hyperkit/turbo` tells the app when Turbo has changed the page and
-  puts Action Cable's connection where a covered screen lets go of it;
-  helpers, attribute hashes, `shell_present` and the probe's endpoint do what
-  the Elixir package does. Run in a browser with Turbo 8 and the app's own
-  page scripts; not yet walked in an app.
+- **Ruby: Rack, Rails and Turbo.** `ruby/` is a gem, `hyperkit-ruby`, in
+  layers that each need only the ones beneath. Plain Ruby: `Hyperkit::Client`
+  (is this the app, which build) and the declarations as attribute hashes.
+  Rack: a middleware that puts the client in the env and the oldest build
+  served on every response, the scripts and styles for an app with no asset
+  pipeline, the probe's endpoint. Rails: view helpers, `shell_present`,
+  importmap pins. Turbo: `hyperkit/turbo` tells the app when Turbo has changed
+  the page and puts Action Cable's connection where a covered screen lets go
+  of it. `hyperkit/navigation` is the interface that adapter is written with,
+  for a framework that has none; `hyperkit/panes` keeps a sidebar pane of its
+  own page in step with the page beside it. Run in a browser with Turbo 8 and
+  the app's own page scripts, and walked in the app on iPhone and iPad
+  simulators with one Rails app.
 - The protocol says what `patch` means for a framework that replaces the
   `<head>`: Turbo says `patch: true`. The adapter this page suggested for
   Rails said `false`, which made the app take a Turbo page's own

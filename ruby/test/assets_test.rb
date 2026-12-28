@@ -23,8 +23,19 @@ class AssetsTest < Minitest::Test
 
   def test_every_pin_has_its_file
     pins = File.read(File.expand_path("../config/importmap.rb", __dir__)).scan(/to: "([^"]+)"/).flatten
-    assert_equal 4, pins.size
+    assert_equal 6, pins.size
     pins.each { |file| assert File.exist?(File.join(GEM, "javascripts", file)), file }
+  end
+
+  # Each script names the others as `hyperkit/<name>`: every name it imports
+  # is pinned, so importmap-rails and Hyperkit::Assets.importmap both find it.
+  def test_every_import_is_pinned
+    pinned = File.read(File.expand_path("../config/importmap.rb", __dir__)).scan(/pin "([^"]+)"/).flatten
+    Dir[File.join(GEM, "javascripts/hyperkit/*.js")].each do |file|
+      File.read(file).scan(/^import .* from "(hyperkit\/[^"]+)"/).flatten.each do |name|
+        assert_includes pinned, name, "#{File.basename(file)} imports #{name}"
+      end
+    end
   end
 
   def test_one_version_for_every_package

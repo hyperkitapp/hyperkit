@@ -449,18 +449,20 @@ the size the screen needs. The markup needs none of it.
 {:hyperkit, github: "hyperkitapp/hyperkit", sparse: "elixir", tag: "0.39.4"}
 ```
 
-## Rails helpers
+## Ruby: Rack, Rails and Turbo
 
-[`ruby/`](ruby/README.md) is a small gem for the same things in a Rails or Rack
-app: `hyperkit/turbo`, which tells the app when Turbo has changed the page;
-whether a request is from the app and which build; view helpers and plain
-attribute hashes (for Phlex and components) for the tabs, the header, the
-title's menu, the panes and the probe; `shell_present` and
-`shell_minimum_build` in controllers; and a Rack app that keeps the probe's
-reports. The markup needs none of it.
+[`ruby/`](ruby/README.md) is a gem for the same things in Ruby, in layers that
+each need only the ones beneath: plain Ruby (whether a request is from the app
+and which build; the tabs, the header, the menu and the panes as attribute
+hashes, for Phlex and components), Rack (a middleware, the scripts and styles
+for an app with no asset pipeline, the probe's endpoint), Rails (view helpers,
+`shell_present` and `shell_minimum_build` in controllers, importmap pins) and
+Turbo (`hyperkit/turbo`, which tells the app when Turbo has changed the page).
+`hyperkit/navigation` is the interface that adapter is written with, for a
+framework that has none yet. The markup needs none of it.
 
 ```ruby
-gem "hyperkit-rails", github: "hyperkitapp/hyperkit", glob: "ruby/*.gemspec"
+gem "hyperkit-ruby", github: "hyperkitapp/hyperkit", glob: "ruby/*.gemspec"
 ```
 
 ## Agent skills
@@ -478,6 +480,7 @@ gem "hyperkit-rails", github: "hyperkitapp/hyperkit", glob: "ruby/*.gemspec"
 - `hyperkit-debug`: finding whether a fault is the page's or the frame's.
 - `hyperkit-perf`: a screen that drags: the probe's reports, its heat map, and what fixes each kind of cost.
 - `hyperkit-ship`: TestFlight builds with Xcode Cloud.
+- `hyperkit-servers`: a server package's layers, what each runtime is expected to do, how two panes stay in step, and the checks that keep one package from breaking another.
 
 Copy or link the folders into your agent's skills folder (for Claude Code,
 `.claude/skills/` in your repository or `~/.claude/skills/`). [PROMPT.md](PROMPT.md)

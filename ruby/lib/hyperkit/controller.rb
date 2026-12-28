@@ -17,7 +17,7 @@ module Hyperkit
     def self.included(base)
       base.extend(ClassMethods)
       if base.respond_to?(:helper_method)
-        base.helper_method :shell_app?, :shell_build, :shell_at_least?, :shell_presentation, :shell_sheet
+        base.helper_method :shell_client, :shell_app?, :shell_build, :shell_at_least?, :shell_presentation, :shell_sheet
       end
     end
 
@@ -33,6 +33,9 @@ module Hyperkit
         before_action(**options) { shell_minimum_build(build) }
       end
     end
+
+    # Who is asking: the one Hyperkit::Middleware made, if it ran.
+    def shell_client = request.env[Middleware::CLIENT] || Client.of(request)
 
     # Whether this request is from the app.
     def shell_app?(product = nil) = Shell.app?(request, product)

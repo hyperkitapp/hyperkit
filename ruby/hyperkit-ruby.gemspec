@@ -1,13 +1,14 @@
 require_relative "lib/hyperkit/version"
 
 Gem::Specification.new do |spec|
-  spec.name = "hyperkit-rails"
+  spec.name = "hyperkit-ruby"
   spec.version = Hyperkit::VERSION
   spec.authors = ["Hyperkit"]
-  spec.summary = "Server-side helpers for Rails and Rack apps that Hyperkit wraps as native apps."
+  spec.summary = "The server's side of Hyperkit for Ruby, in layers: plain Ruby, Rack, Rails and Turbo."
   spec.description = "Hyperkit wraps a server-rendered web app as a native iPhone, iPad and Mac app. " \
-    "This is the server's side for Ruby: whether a request is from the app, the protocol's markup as helpers, " \
-    "its headers, the performance probe's endpoint, and the adapter that lets the app follow Turbo."
+    "This is the server's side for Ruby, in layers that each need only the ones beneath: plain Ruby (who is asking, " \
+    "the protocol's markup as attributes), Rack (middleware, the assets, the performance probe's endpoint), " \
+    "Rails (view helpers, controllers, importmap) and Turbo (the adapter that lets the app follow it)."
   spec.homepage = "https://github.com/hyperkitapp/hyperkit"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.2"

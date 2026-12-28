@@ -11,7 +11,8 @@
 //   start()
 //
 // In a browser it does nothing a page can see: it says things on the window
-// that only the app listens for.
+// that only the app listens for. It is `hyperkit/navigation`, called as Turbo
+// works; an adapter for another framework is the same few lines.
 //
 // What it says, and when:
 //
@@ -37,20 +38,9 @@
 // The server can close a page or open an address outside, as Turbo Streams
 // (`Hyperkit::Streams.close`, `.open_outside`).
 
+import {starting, navigated, stopped, connection, press} from "hyperkit/navigation"
+
 let started = false
-
-const say = (name, detail) => window.dispatchEvent(new CustomEvent(name, {detail}))
-
-// A click on a link that says how it opens, so the app takes it as it takes
-// a tap, and a browser follows it.
-const press = (present, href, also) => {
-  const a = document.createElement("a")
-  a.href = href
-  a.setAttribute("data-shell", present)
-  a.hidden = true
-  also?.(a)
-  document.body.appendChild(a); a.click(); a.remove()
-}
 
 const morphs = () => !!document.querySelector('meta[name="turbo-refresh-method"][content="morph"]')
 
@@ -60,29 +50,29 @@ export const start = ({Turbo = window.Turbo, cable, refresh = true} = {}) => {
 
   // The first turbo:load is the document WebKit loaded, which the app saw.
   let first = true
-  let pop = false
+  let back = false
 
   document.addEventListener("turbo:visit", ({detail}) => {
-    pop = detail?.action === "restore"
-    say("phx:page-loading-start", {kind: "redirect"})
+    back = detail?.action === "restore"
+    starting("redirect")
   })
 
   document.addEventListener("turbo:load", () => {
     if (first) { first = false; return }
-    say("phx:navigate", {href: location.href, patch: true, pop})
-    pop = false
-    say("phx:page-loading-stop")
+    navigated({head: true, back})
+    back = false
+    stopped()
   })
 
-  document.addEventListener("turbo:submit-start", () => say("phx:page-loading-start", {kind: "submit"}))
-  document.addEventListener("turbo:submit-end", () => say("phx:page-loading-stop"))
-  document.addEventListener("turbo:fetch-request-error", () => say("phx:page-loading-stop"))
+  document.addEventListener("turbo:submit-start", () => starting("submit"))
+  document.addEventListener("turbo:submit-end", () => stopped())
+  document.addEventListener("turbo:fetch-request-error", () => stopped())
 
-  if (cable && !window.liveSocket) {
+  if (cable) {
     // Only a connection this let go of is taken back, and only one with
     // something listening is let go of: a page with no streams opens none.
     let away = false
-    window.liveSocket = {
+    connection({
       disconnect: () => cable.getConsumer().then(consumer => {
         if (!consumer.subscriptions.subscriptions.length) return
         away = true
@@ -94,7 +84,7 @@ export const start = ({Turbo = window.Turbo, cable, refresh = true} = {}) => {
         consumer.connect()
         if (refresh && morphs()) Turbo?.session?.refresh?.(location.href)
       })
-    }
+    })
   }
 
   if (Turbo?.StreamActions) {

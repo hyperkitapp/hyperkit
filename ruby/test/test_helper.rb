@@ -5,7 +5,10 @@ $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 
 require "json"
 require "action_view"
-require "hyperkit"
+require "hyperkit/rack"
+require "hyperkit/turbo"
+require "hyperkit/helpers"
+require "hyperkit/controller"
 require "minitest/autorun"
 
 module Conformance

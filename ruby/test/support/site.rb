@@ -114,7 +114,7 @@ class Site
           <meta charset="utf-8">
           <title>#{title}</title>
           <script src="/app.js"></script>
-          <script type="importmap">{"imports": {"@hotwired/turbo": "/turbo.js", "hyperkit/turbo": "/hyperkit/turbo.js"}}</script>
+          <script type="importmap">{"imports": {"@hotwired/turbo": "/turbo.js", "hyperkit/turbo": "/hyperkit/turbo.js", "hyperkit/navigation": "/hyperkit/navigation.js"}}</script>
           <script type="module" src="/driver.js"></script>
           <script src="/bridge.js" defer></script>
           #{%(<meta name="shell:present" content="sheet">) if sheet}

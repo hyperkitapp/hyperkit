@@ -10,8 +10,8 @@ it, only templates.
 
 **What has been run.** Phoenix LiveView 1.1 is the only server Hyperkit has
 shipped against. Rails with Turbo is run in a browser on every change: the
-app's own page scripts, Turbo 8 and the adapter together (section 7). It has
-not yet been walked in an app. The Laravel section is written from the
+app's own page scripts, Turbo 8 and the adapter together (section 7). One
+Rails app has been walked in the app on simulators; none has shipped. The Laravel section is written from the
 protocol and has not been run. If you try one, an issue saying what happened
 is the most useful thing you can send.
 
@@ -1524,19 +1524,24 @@ reads that word closes what holds the page, and a browser follows the link.
 
 ### Rails
 
-Run in a browser, not yet in an app. The app's own page scripts, Turbo 8 and
-the adapter are run together on every change (`ruby/test/turbo_test.rb`):
-a visit, a form that comes back with errors, a redirect, back, a link that
-names a method, and the links the app takes for itself. Nothing here has yet
-been walked in an app on a device (section 9).
+Run in a browser on every change, and walked in the app on simulators. The
+app's own page scripts, Turbo 8 and the adapter are run together
+(`ruby/test/turbo_test.rb`): a visit, a form that comes back with errors, a
+redirect, back, a link that names a method, and the links the app takes for
+itself. One Rails app (Turbo 8, importmap) has been walked on an iPhone and an
+iPad simulator and opened on a Mac: tabs, pushed screens, the bar's buttons and
+a sidebar pane of its own page. Sheets, forms and Turbo Streams over Action
+Cable have not been walked in an app, and nothing has on a device (section 9).
 
-Full page loads need only the markup. With Turbo, the
-[Ruby package](../ruby/README.md) has the adapter, the helpers and the
-headers:
+Full page loads need only the markup. The [Ruby package](../ruby/README.md) is
+in layers that each need only the ones beneath: plain Ruby (who is asking, the
+declarations as attributes), Rack (a middleware, the scripts and styles, the
+probe's endpoint), Rails (helpers, controllers, importmap) and Turbo (the
+adapter):
 
 ```ruby
 # Gemfile
-gem "hyperkit-rails", github: "hyperkitapp/hyperkit", glob: "ruby/*.gemspec"
+gem "hyperkit-ruby", github: "hyperkitapp/hyperkit", glob: "ruby/*.gemspec"
 ```
 
 ```js
@@ -1563,7 +1568,9 @@ class BillingController < ApplicationController
 end
 ```
 
-The adapter (`hyperkit/turbo`) is one file with no dependencies, and says
+The adapter (`hyperkit/turbo`) is written with `hyperkit/navigation`, the
+three calls any framework's adapter makes (`starting`, `navigated`, `stopped`),
+and says
 section 5's events as Turbo works:
 
 | Turbo | The adapter says |

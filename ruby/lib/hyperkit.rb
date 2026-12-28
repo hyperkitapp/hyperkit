@@ -1,19 +1,28 @@
 require "hyperkit/version"
 
-# The server's side of Hyperkit, for Rails apps (and any Rack app).
+# The server's side of Hyperkit, for Ruby.
 #
 # Hyperkit wraps a server-rendered web app as a native iPhone, iPad and Mac
 # app. Its protocol is attributes, meta tags and headers, and a server needs
 # no library to speak it. This gem holds the few things a server does with
-# code rather than markup:
+# code rather than markup, in layers. Each is one `require`, and needs only
+# the ones above it:
 #
-# * Hyperkit::Shell: whether a request is from the app, and which build of it.
-# * Hyperkit::Attributes and Hyperkit::Helpers: the protocol's declarations,
-#   as hashes of attributes and as view helpers.
-# * Hyperkit::Controller: the response's headers and the page's presentation.
-# * Hyperkit::Probe: receiving and keeping the reports the app's performance
-#   probe sends.
-# * `hyperkit/turbo`: the JavaScript that lets the app follow Turbo.
+#   require "hyperkit"         Ruby alone: who is asking, and the protocol's
+#                              declarations as hashes of attributes
+#                              (Hyperkit::Shell, ::Client, ::Attributes)
+#   require "hyperkit/rack"    any Rack app: the client in the env, the
+#                              gem's JavaScript and CSS, the probe's endpoint
+#                              (Hyperkit::Middleware, ::Assets, ::Probe)
+#   require "hyperkit/rails"   Rails: view helpers, a controller's words, the
+#                              asset pipeline and importmap
+#                              (Hyperkit::Helpers, ::Controller, ::Engine)
+#   require "hyperkit/turbo"   Turbo: what a server says to an open page
+#                              (Hyperkit::Streams), beside the JavaScript
+#                              adapter `hyperkit/turbo`
+#
+# `gem "hyperkit-ruby"` in a Gemfile loads what the app has: Rack always,
+# Rails where Rails is.
 #
 # The protocol is docs/protocol.md in the Hyperkit repository.
 module Hyperkit
@@ -31,9 +40,5 @@ module Hyperkit
 end
 
 require "hyperkit/shell"
+require "hyperkit/client"
 require "hyperkit/attributes"
-require "hyperkit/streams"
-require "hyperkit/probe"
-require "hyperkit/helpers"
-require "hyperkit/controller"
-require "hyperkit/engine" if defined?(Rails::Engine)
