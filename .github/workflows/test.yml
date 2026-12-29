@@ -39,3 +39,22 @@ jobs:
       # One version for both halves of the package: mix.exs and package.json.
       - run: test "$(node -p 'require("./package.json").version')" = "$(grep -m1 '@version "' mix.exs | cut -d'"' -f2)"
       - run: mix hex.build
+  ruby:
+    # The Rails package in ruby/: its tests, the cases it shares with the
+    # Elixir package (conformance/), and the app's page scripts run with Turbo
+    # in a browser, so a change to the bridge that Turbo cannot follow fails.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ruby
+    env:
+      HYPERKIT_REQUIRE_BROWSER: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+          working-directory: ruby
+      - run: bundle exec rake test
+      - run: gem build hyperkit-ruby.gemspec
