@@ -390,12 +390,20 @@ private final class MeterTap: @unchecked Sendable {
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { return nil }
-        input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
-            let level = AudioPump.loudness(buffer)
-            self?.lock.withLock { self?.latest = level }
-        }
-        engine.prepare()
-        do { try engine.start() } catch {
+        do {
+            try raising {
+                input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
+                    let level = AudioPump.loudness(buffer)
+                    self?.lock.withLock { self?.latest = level }
+                }
+            }
+        } catch { return nil }
+        do {
+            try raising {
+                engine.prepare()
+                try engine.start()
+            }
+        } catch {
             input.removeTap(onBus: 0)
             return nil
         }

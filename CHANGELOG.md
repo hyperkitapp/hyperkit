@@ -6,6 +6,12 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## 0.45
 
+- **0.45.1** A microphone that will not open no longer ends the app. When a
+  device changed as dictation began, AVFAudio raised an exception, which Swift
+  cannot catch, and the app quit. It is caught now: dictation tries once more
+  with a new engine, then the system's own microphone, and otherwise says it
+  has none. The levels in the choice of microphone are guarded the same way.
+  Nothing on the wire changes.
 - **0.45.0** The bar follows a live page that changes in place. A label, an
   icon, an address or the text of a title changed with nothing added or
   removed was not seen, and the native bar went on saying the old one until

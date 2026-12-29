@@ -1,6 +1,7 @@
 import AVFoundation
 import AudioToolbox
 import Foundation
+import HyperkitCatch
 import Speech
 import WebKit
 import os
@@ -717,7 +718,7 @@ public final class ShellDictation: ShellExtension {
     ) async throws -> (AVAudioEngine, AudioPump) {
         try await withCheckedThrowingContinuation { done in
             audioQueue.async {
-                do {
+                func once() throws -> (AVAudioEngine, AudioPump) {
                     let engine = AVAudioEngine()
                     #if os(macOS)
                     if let device { ShellMicrophones.use(device, on: engine) }
@@ -728,13 +729,25 @@ public final class ShellDictation: ShellExtension {
                         throw DictationError.noMicrophone
                     }
                     let pump = try AudioPump(from: natural, to: target, feed: feed, onLevel: onLevel)
-                    pump.install(on: input, format: natural)
-                    engine.prepare()
-                    do { try engine.start() } catch {
+                    try pump.install(on: input, format: natural)
+                    do {
+                        try raising { engine.prepare() }
+                        try raising { try engine.start() }
+                    } catch {
                         input.removeTap(onBus: 0)
                         throw error
                     }
-                    done.resume(returning: (engine, pump))
+                    return (engine, pump)
+                }
+                // A device still changing under us (just picked, just
+                // plugged in) says one format and takes another: a new
+                // engine a moment later sees it as it settled.
+                do {
+                    do { done.resume(returning: try once()) } catch let error as NSError where error.domain == "HyperkitRaised" {
+                        log.error("the microphone was refused: \(error.localizedDescription, privacy: .public); trying again")
+                        Thread.sleep(forTimeInterval: 0.3)
+                        done.resume(returning: try once())
+                    }
                 } catch {
                     done.resume(throwing: error)
                 }
@@ -1022,11 +1035,15 @@ final class AudioPump: @unchecked Sendable {
         }
     }
 
-    func install(on node: AVAudioInputNode, format: AVAudioFormat) {
-        node.installTap(onBus: 0, bufferSize: 1024, format: format) { [self] buffer, _ in
-            lock.withLock { lastBuffer = CFAbsoluteTimeGetCurrent() }
-            onLevel(Self.loudness(buffer))
-            if let converted = convert(buffer) { feed.yield(AnalyzerInput(buffer: converted)) }
+    /// Throws where AVFAudio raises: a tap in a format the device no longer
+    /// has ended the app (2026-12-18, a Mac whose microphone had changed).
+    func install(on node: AVAudioNode, format: AVAudioFormat) throws {
+        try raising {
+            node.installTap(onBus: 0, bufferSize: 1024, format: format) { [self] buffer, _ in
+                lock.withLock { lastBuffer = CFAbsoluteTimeGetCurrent() }
+                onLevel(Self.loudness(buffer))
+                if let converted = convert(buffer) { feed.yield(AnalyzerInput(buffer: converted)) }
+            }
         }
     }
 
@@ -1059,4 +1076,12 @@ final class AudioPump: @unchecked Sendable {
         let db = 20 * log10(max(rms, 0.000_001))
         return min(1, max(0, (db + 50) / 50))
     }
+}
+
+/// Runs `body`, throwing what it raises (`HyperkitRaised`) as well as what
+/// it throws.
+func raising(_ body: () throws -> Void) throws {
+    var thrown: Error?
+    if let raised = HyperkitRaised({ do { try body() } catch { thrown = error } }) { throw raised }
+    if let thrown { throw thrown }
 }

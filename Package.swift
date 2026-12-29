@@ -10,8 +10,12 @@ let package = Package(
         .library(name: "Hyperkit", targets: ["Hyperkit"])
     ],
     targets: [
+        // The one thing Swift cannot do for itself: catch what an Apple
+        // framework raises.
+        .target(name: "HyperkitCatch"),
         .target(
             name: "Hyperkit",
+            dependencies: ["HyperkitCatch"],
             // Stay in Swift 5 language mode for now: the WebPage migration
             // pass (main doc §12) is the right moment to adopt Swift 6
             // strict concurrency deliberately, not as a manifest side effect.
