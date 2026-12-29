@@ -20,29 +20,26 @@ defmodule Hyperkit.LiveViewTest do
           ]
           |> Enum.find(&(&1 && File.exists?(&1)))
 
+  # Where the walk cannot run, its tests are skipped: the package from Hex has
+  # no Swift sources, and a machine may have no Chrome. CI asks for a failure.
+  cond do
+    not Bridge.available?() ->
+      @moduletag skip: "the app's scripts are in the Hyperkit repository, not in the package"
+
+    is_nil(@chrome) and is_nil(System.get_env("HYPERKIT_REQUIRE_BROWSER")) ->
+      @moduletag skip: "no Chrome to run the walk in (set CHROME to one)"
+
+    true ->
+      :ok
+  end
+
   setup_all do
-    cond do
-      not Bridge.available?() ->
-        %{walk: {:skip, "the app's scripts are in the Hyperkit repository, not in the package"}}
-
-      is_nil(@chrome) and System.get_env("HYPERKIT_REQUIRE_BROWSER") ->
-        raise "no Chrome to run the walk in"
-
-      is_nil(@chrome) ->
-        %{walk: {:skip, "no Chrome to run the walk in (set CHROME to one)"}}
-
-      true ->
-        %{walk: walk()}
-    end
+    if is_nil(@chrome), do: raise("no Chrome to run the walk in")
+    %{walk: walk()}
   end
 
   setup %{walk: walk} do
-    case walk do
-      {:skip, why} -> IO.puts("skipped: #{why}")
-      %{"error" => error} -> flunk(error)
-      _ -> :ok
-    end
-
+    if error = walk["error"], do: flunk(error)
     :ok
   end
 
