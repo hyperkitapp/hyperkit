@@ -32,7 +32,9 @@ defmodule Hyperkit.MixProject do
       {:plug, "~> 1.14"},
       {:jason, "~> 1.4"},
       {:phoenix, "~> 1.7", optional: true},
-      {:phoenix_live_view, "~> 1.0", optional: true}
+      {:phoenix_live_view, "~> 1.0", optional: true},
+      # Serves the small LiveView site the tests walk in a browser.
+      {:bandit, "~> 1.5", only: :test}
     ]
   end
 end
