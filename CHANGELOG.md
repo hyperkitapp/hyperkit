@@ -6,6 +6,11 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## Unreleased
 
+- The Elixir package's tests walk a small LiveView site in a browser with the
+  app's own page scripts, as the Ruby package's walk a Turbo one: a patch, a
+  live redirect, the way back, the app's own go, the server's close, open and
+  action, and a covered screen's socket. A change to the bridge that LiveView
+  cannot follow now fails in CI. Nothing in the app or either package changes.
 - **Requests without a page.** `ShellSession` makes requests as the person
   signed in to the pages, by borrowing the web views' cookies, for code that
   has no page: an App Intent run by Siri or Shortcuts, a widget. `get` asks

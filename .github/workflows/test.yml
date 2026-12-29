@@ -13,13 +13,17 @@ jobs:
       - run: swift test
   elixir:
     # The Phoenix package in elixir/: its tests, its formatting, and that it
-    # builds as a Hex package.
+    # builds as a Hex package. The tests walk a small LiveView site in a
+    # browser with the app's own page scripts, so a change to the bridge that
+    # LiveView cannot follow fails.
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: elixir
     env:
       MIX_ENV: test
+      # The LiveView walk needs a browser: fail, not skip, where there is none.
+      HYPERKIT_REQUIRE_BROWSER: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: erlef/setup-beam@v1

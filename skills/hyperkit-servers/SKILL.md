@@ -83,8 +83,14 @@ each will need to say the oldest app it speaks to; today the changelog does.
 2. **`conformance/` is read by every package's suite.** A case added for one
    runtime is answered by all of them.
 3. **Run every package's tests**, not only the one you changed:
-   `cd elixir && mix test`, `cd ruby && bundle exec rake test`. The Ruby suite
-   runs the app's own page scripts with Turbo in Chrome.
+   `cd elixir && mix test`, `cd ruby && bundle exec rake test`. Each suite
+   boots a small site of its own runtime (`elixir/test/support/site.ex` with
+   LiveView, `ruby/test/support/site.rb` with Turbo) and walks it in Chrome
+   with the app's own page scripts, read out of `Sources/Hyperkit`. A change
+   to the bridge is therefore run against both runtimes. When the bridge
+   gains something a runtime depends on, add a step to that runtime's walk
+   (`test/support/driver.js`) and break the bridge once on purpose to see the
+   step fail. A new server package brings a site and a walk of its own.
 4. **Nothing in Swift names a framework.** If a server needs the app to behave
    differently, it says so in the protocol, for every server.
 5. **Walk it in an app** (`hyperkit-verify`), on a root, a pushed screen, a
