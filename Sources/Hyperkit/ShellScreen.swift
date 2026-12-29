@@ -34,7 +34,38 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
         case outdated
     }
 
-    @Published public private(set) var loadFailure: LoadFailure?
+    @Published public private(set) var loadFailure: LoadFailure? {
+        didSet { if awaitsServer { ShellStackModel.keepTrying(origin) } }
+    }
+
+    /// The last document asked for did not arrive whole: nothing committed,
+    /// or its connection was lost on the way. Not `committedSinceLoad`,
+    /// which a page that reloads itself never clears.
+    private var undelivered = false
+    /// When this screen was last tried again by itself.
+    private var triedAgain: ContinuousClock.Instant?
+
+    /// Failed for want of the server, so worth another try as soon as the
+    /// server answers any other screen. A page that arrived and then broke
+    /// (its process kept dying, it never reported) is not.
+    var awaitsServer: Bool {
+        undelivered && (loadFailure == .unreachable || loadFailure == .timedOut)
+    }
+
+    /// Tried again by the shell, not by the person: no more than once in two
+    /// seconds, so screens that fail over and over never set each other off.
+    /// `quietly` leaves the failure on screen until a page comes.
+    func tryAgain(quietly: Bool = false) {
+        let now = ContinuousClock.now
+        if let triedAgain, now - triedAgain < .seconds(2) { return }
+        triedAgain = now
+        guard quietly, let url = requestedURL else { return retry() }
+        // Not `load`: that waits for a first page anew, which would take the
+        // failure off the screen at every try.
+        restoring = false
+        webView.load(URLRequest(url: url))
+        armLoadWatchdog()
+    }
 
     /// Where each file on its way down is being written.
     private var downloads: [ObjectIdentifier: URL] = [:]
@@ -160,7 +191,11 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
     private var pageLoading = false {
         didSet {
             loading = documentLoading || pageLoading
-            if !pageLoading { reconnecting = false }
+            if !pageLoading {
+                // Its socket had dropped and is back: the server answers.
+                if reconnecting { ShellStackModel.serverAnswered(origin) }
+                reconnecting = false
+            }
         }
     }
 
@@ -498,6 +533,7 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
 
     private func armLoadWatchdog(seconds: Double = 8) {
         committedSinceLoad = false
+        undelivered = true
         reportTimedOut = false
         loadWatchdog?.cancel()
         loadWatchdog = Task { @MainActor [weak self] in
@@ -1111,6 +1147,7 @@ extension ShellScreen: WKNavigationDelegate {
     public func webView(
         _ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!
     ) {
+        undelivered = true
         mark = nil
         atTop = true
         // A new document: a look opening from the old one is let go.
@@ -1146,6 +1183,7 @@ extension ShellScreen: WKNavigationDelegate {
         restoring = false
         acked = false
         committedSinceLoad = true
+        undelivered = false
         loadWatchdog?.cancel()
         // A committed document answers "why is this screen blank": ours →
         // all clear; a FOREIGN host we never navigated to → the captive-
@@ -1156,6 +1194,7 @@ extension ShellScreen: WKNavigationDelegate {
         } else {
             loadFailure = nil
             awaitFirstReport()
+            ShellStackModel.serverAnswered(origin)
         }
     }
 
@@ -1178,6 +1217,7 @@ extension ShellScreen: WKNavigationDelegate {
     public func webView(
         _ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error
     ) {
+        undelivered = true
         documentPending = false
         navigating = false
         classify(error)

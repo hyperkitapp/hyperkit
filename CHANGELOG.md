@@ -4,8 +4,16 @@ Each release is a git tag. Newest first. The commit a tag points at has the
 long version. A release sets the same version in `elixir/mix.exs` and
 `elixir/package.json`; CI fails when they differ.
 
-## Unreleased
+## 0.46
 
+- **0.46.0** Every pane comes back when the server does. A screen that failed
+  for want of the server is tried again as soon as the server answers any
+  other screen of the same origin, in any window: a page that loads, or a
+  socket that is back. Coming back online tried only the main screens, once,
+  so a sidebar or an inspector could keep "Can't reach" beside a page that
+  worked. While every screen has failed, one asks now and then (after 3
+  seconds, then less often, up to every 30), so a server that was down is
+  found with nobody pressing Try again. Nothing on the wire changes.
 - The Elixir package's tests walk a small LiveView site in a browser with the
   app's own page scripts, as the Ruby package's walk a Turbo one: a patch, a
   live redirect, the way back, the app's own go, the server's close, open and

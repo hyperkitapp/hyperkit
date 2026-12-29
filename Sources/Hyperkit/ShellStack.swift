@@ -502,10 +502,16 @@ public final class ShellStackModel: ObservableObject {
         Self.live.add(self)
     }
 
-    /// The impatient path is the Retry button; THIS is the patient one —
-    /// when the network path becomes satisfied, every screen stuck on a
-    /// connectivity failure retries itself. Nobody should have to know
-    /// which of their screens died while the elevator had no signal.
+    /// The impatient path is the Retry button; these are the patient ones.
+    /// Nobody should have to know which of their screens died while the
+    /// elevator had no signal. Every screen stuck on a connectivity failure,
+    /// wherever it is drawn, is tried again:
+    ///
+    /// - when the network path becomes satisfied (`watchReachability`);
+    /// - when any screen of the same origin, in any window, gets a page or
+    ///   its socket back (`serverAnswered`): a path is not yet a server, and
+    ///   one that answered will answer the rest;
+    /// - when none has, by one of them asking now and then (`keepTrying`).
     private(set) var pathMonitor: NWPathMonitor?
 
     private func watchReachability() {
@@ -514,15 +520,52 @@ public final class ShellStackModel: ObservableObject {
             guard path.status == .satisfied else { return }
             Task { @MainActor [weak self] in
                 guard let self, !self.stopped else { return }
-                for lane in self.lanes {
-                    ([lane.root] + lane.path)
-                        .filter { $0.loadFailure != nil && $0.loadFailure != .hijacked && $0.loadFailure != .outdated }
-                        .forEach { $0.retry() }
-                }
+                self.everyScreen
+                    .filter { $0.loadFailure != nil && $0.loadFailure != .hijacked && $0.loadFailure != .outdated }
+                    .forEach { $0.tryAgain() }
             }
         }
         monitor.start(queue: .global(qos: .utility))
         pathMonitor = monitor
+    }
+
+    /// The screens of every window that wait for the server at `origin`.
+    private static func waiting(for origin: URL) -> [ShellScreen] {
+        live.allObjects
+            .filter { !$0.stopped && $0.origin.isSameOrigin(as: origin) }
+            .flatMap(\.everyScreen)
+            .filter(\.awaitsServer)
+    }
+
+    /// The server at `origin` answered one screen: the others that failed
+    /// for want of it are tried again.
+    static func serverAnswered(_ origin: URL?) {
+        guard let origin else { return }
+        waiting(for: origin).forEach { $0.tryAgain() }
+    }
+
+    /// The first wait before a screen asks again by itself; each after it is
+    /// twice as long, up to `patienceLimit`.
+    static var patience: Duration = .seconds(3)
+    static var patienceLimit: Duration = .seconds(30)
+    private static var asking: [URL: Task<Void, Never>] = [:]
+
+    /// A screen failed for want of the server. A server that was down comes
+    /// back with no change of network to hear of, so while any screen waits
+    /// one of them asks, quietly: once it is answered the rest follow.
+    static func keepTrying(_ origin: URL?) {
+        guard let origin, asking[origin] == nil else { return }
+        asking[origin] = Task { @MainActor in
+            var wait = patience
+            while true {
+                try? await Task.sleep(for: wait)
+                // One in view before one kept out of sight.
+                guard let first = waiting(for: origin).first else { break }
+                first.tryAgain(quietly: true)
+                wait = min(wait * 2, patienceLimit)
+            }
+            asking[origin] = nil
+        }
     }
 
     /// A cold start resumes where the person was, the way a browser reopens
@@ -603,8 +646,7 @@ public final class ShellStackModel: ObservableObject {
         stopped = true
         pathMonitor?.cancel()
         pathMonitor = nil
-        let screens = allScreens + lanes.compactMap(\.drawer) + lanes.compactMap(\.inspector) + lanes.flatMap(\.kept) + lanes.compactMap(\.arriving)
-            + [prewarmed?.screen, peeked?.screen].compactMap { $0 } + warm.map(\.screen)
+        let screens = everyScreen
         warm = []
         prewarmed = nil
         peeked = nil
@@ -2085,6 +2127,14 @@ public final class ShellStackModel: ObservableObject {
     /// sheet, the popover.
     public var allScreens: [ShellScreen] {
         lanes.flatMap { [$0.root] + $0.path } + [sheet, popover].compactMap { $0 }
+    }
+
+    /// Those and the ones beside them or out of sight: the panes to the
+    /// left and right, kept roots, one on its way in, and pages loaded ahead
+    /// of time.
+    private var everyScreen: [ShellScreen] {
+        allScreens + lanes.compactMap(\.drawer) + lanes.compactMap(\.inspector) + lanes.flatMap(\.kept) + lanes.compactMap(\.arriving)
+            + [prewarmed?.screen, peeked?.screen].compactMap { $0 } + warm.map(\.screen)
     }
 
     /// The app going to the background and coming back. A phone suspends

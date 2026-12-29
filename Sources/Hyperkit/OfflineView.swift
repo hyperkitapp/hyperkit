@@ -5,8 +5,9 @@ import SwiftUI
 /// with an unreachable origin renders void, and a captive portal renders
 /// someone else's page. One calm card, one honest line per failure
 /// shape, one Retry. The stack ALSO retries by itself when the network
-/// path comes back (ShellStackModel's path monitor), so Retry is the
-/// impatient path, not the only one.
+/// path comes back or the server answers any other screen
+/// (`ShellStackModel.serverAnswered`), so Retry is the impatient path,
+/// not the only one.
 struct OfflineView: View {
     @ObservedObject var screen: ShellScreen
     /// DEBUG builds show which origin failed (LAN dev loops point
