@@ -343,6 +343,28 @@ file. One look is open at a time: a tap while one opens or is open opens
 nothing more (on a Mac, a click on another picture shows that one in the
 panel instead).
 
+**What can be done with a picture.** A picture can name links and buttons of
+its own page, by their ids, as what can be done with it while it is looked
+at (0.47.0):
+
+```html
+<img src="/photos/42.jpg" alt="The harbour at dawn" data-shell-actions="reply-42 delete-42">
+<a id="reply-42" href="/photos/42/reply" data-shell-icon="arrowshape.turn.up.left">Reply</a>
+<button id="delete-42" form="delete-42-form">Delete</button>
+```
+
+On an iPhone or iPad the viewer shows each as a button under the picture in
+view, with its words (`data-shell-label`, else `aria-label`, else its text)
+and its sign (`data-shell-icon`, an SF Symbol), as a bar's item has them. A
+press closes the viewer and clicks that element in the page: the link goes
+where it goes, the button does what it does, and the app decides nothing.
+An id that is not in the page, an element that is `disabled`, and one with no
+words are left out. The elements are the page's own and may be hidden; a
+page that wants them seen in a browser shows them there. A Mac's Quick Look
+panel has no place for them and shows none, so nothing should be reachable
+only this way. A build of 0.46.0 or earlier, and a browser, read nothing of
+`data-shell-actions`.
+
 A link of the page's own origin is a file to look at when its response says
 it is a picture or a PDF (`Content-Type: image/*` or `application/pdf`). The
 app asks as the finger comes down, with a `HEAD` (or, if the server refuses

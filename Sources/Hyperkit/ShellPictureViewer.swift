@@ -27,10 +27,15 @@ final class ShellPictureViewer: UIViewController, UIScrollViewDelegate, UIGestur
         fileprivate(set) var fraction: Double?
         fileprivate(set) var failed = false
 
-        init(file: URL? = nil, drawn: UIImage? = nil, frame: CGRect? = nil) {
+        /// What can be done with it from here: links and buttons of its
+        /// page, which a press clicks there.
+        let actions: [ShellPreview.Action]
+
+        init(file: URL? = nil, drawn: UIImage? = nil, frame: CGRect? = nil, actions: [ShellPreview.Action] = []) {
             self.file = file
             self.drawn = drawn
             self.frame = frame
+            self.actions = actions
         }
 
         var coming: Bool { file == nil && !failed }
@@ -43,6 +48,8 @@ final class ShellPictureViewer: UIViewController, UIScrollViewDelegate, UIGestur
     private let origin: (Picture) -> CGRect?
     /// Called once, as the viewer starts to go.
     var onClose: (() -> Void)?
+    /// An action of the picture in view was pressed. The viewer goes.
+    var onAction: ((ShellPreview.Action) -> Void)?
 
     private let backdrop = UIView()
     private let pager = UIScrollView()
@@ -50,6 +57,9 @@ final class ShellPictureViewer: UIViewController, UIScrollViewDelegate, UIGestur
     private let close = UIButton()
     private let share = UIButton()
     private let status = Status()
+    /// The actions of the picture in view, under it.
+    private let actions = UIStackView()
+    private var actionsShown: [ShellPreview.Action] = []
     private let drag = UIPanGestureRecognizer()
     private var chrome = true
     private var shown = false
@@ -92,11 +102,19 @@ final class ShellPictureViewer: UIViewController, UIScrollViewDelegate, UIGestur
         button(close, symbol: "xmark", label: "Close") { [weak self] in self?.dismissing(velocity: 0) }
         button(share, symbol: "square.and.arrow.up", label: "Share") { [weak self] in self?.sharing() }
 
+        actions.axis = .horizontal
+        actions.spacing = 12
+        actions.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(actions)
+
         status.translatesAutoresizingMaskIntoConstraints = false
         status.alpha = 0
         view.addSubview(status)
         let guide = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
+            actions.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
+            actions.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -12),
+            actions.leadingAnchor.constraint(greaterThanOrEqualTo: guide.leadingAnchor, constant: 16),
             status.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -16),
             status.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -12),
         ])
@@ -305,6 +323,8 @@ final class ShellPictureViewer: UIViewController, UIScrollViewDelegate, UIGestur
         let alpha = chrome ? alpha : 0
         close.alpha = alpha
         let picture = pictures.indices.contains(index) ? pictures[index] : nil
+        showActions(picture?.actions ?? [])
+        actions.alpha = alpha
         // Share once there is a file to share.
         share.alpha = picture?.file == nil ? 0 : alpha
         share.isEnabled = picture?.file != nil
@@ -320,6 +340,42 @@ final class ShellPictureViewer: UIViewController, UIScrollViewDelegate, UIGestur
         // A file in within a moment never shows it.
         UIView.animate(withDuration: 0.25, delay: wanted > 0 && picture.coming ? 0.3 : 0,
                        options: [.beginFromCurrentState, .allowUserInteraction]) { self.status.alpha = wanted }
+    }
+
+    /// The buttons under the picture are those of the picture in view.
+    private func showActions(_ wanted: [ShellPreview.Action]) {
+        guard wanted != actionsShown else { return }
+        actionsShown = wanted
+        actions.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for action in wanted {
+            var look = UIButton.Configuration.glass()
+            look.title = action.label
+            look.image = action.icon.flatMap { UIImage(systemName: $0) }
+            look.imagePadding = 6
+            look.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
+            look.cornerStyle = .capsule
+            look.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 18, bottom: 12, trailing: 18)
+            let button = UIButton(configuration: look)
+            button.accessibilityLabel = action.label
+            button.addAction(UIAction { [weak self] _ in self?.act(action) }, for: .primaryActionTriggered)
+            actions.addArrangedSubview(button)
+        }
+    }
+
+    /// Presses the action with these words, of the picture in view: a
+    /// walk's hands (`ShellWalk`). Says whether there was one.
+    func act(named label: String) -> Bool {
+        guard let action = actionsShown.first(where: { $0.label == label }) else { return false }
+        act(action)
+        return true
+    }
+
+    /// The viewer goes, and the page's own link or button is clicked.
+    private func act(_ action: ShellPreview.Action) {
+        guard !closing else { return }
+        let done = onAction
+        dismissing(velocity: 0)
+        done?(action)
     }
 
     @objc private func zoom(_ tap: UITapGestureRecognizer) {

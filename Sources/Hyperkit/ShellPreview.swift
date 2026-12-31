@@ -66,6 +66,9 @@ final class ShellPreview: NSObject {
     private weak var cleared: NSView?
     #endif
 
+    /// What can be done with each picture of the row, by its address.
+    private var actions: [URL: [Action]] = [:]
+
     private init(folder: URL, page: WKWebView) {
         self.folder = folder
         self.page = page
@@ -83,6 +86,21 @@ final class ShellPreview: NSObject {
         var localSize: Int64?
         /// How many pixels wide the file is, as the page's `srcset` says.
         var width: Double?
+    }
+
+    /// Something to do with a picture while it is looked at: a link or a
+    /// button of its page (`data-shell-actions` names it by its id), with
+    /// its words and its sign. A press closes the viewer and clicks it.
+    struct Action: Equatable {
+        var id: String
+        var label: String
+        var icon: String?
+    }
+
+    /// The script that clicks the page's element an action stands for.
+    static func click(_ action: Action) -> String {
+        let id = (try? JSONSerialization.data(withJSONObject: [action.id])).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+        return "(function(){var e=document.getElementById(\(id)[0]);if(e){e.click();}})()"
     }
 
     /// What the screen says to a challenge from its own origin
@@ -112,7 +130,7 @@ final class ShellPreview: NSObject {
     /// refused every file and nothing opened (0.34.0).
     @discardableResult
     static func show(_ urls: [URL], at index: Int, frames: [URL: CGRect] = [:], shown: Shown = Shown(),
-                     from webView: WKWebView, answer: Answer? = nil) -> Bool {
+                     actions: [URL: [Action]] = [:], from webView: WKWebView, answer: Answer? = nil) -> Bool {
         guard urls.indices.contains(index) else { return false }
         #if os(macOS)
         var previous: ShellPreview?
@@ -142,6 +160,7 @@ final class ShellPreview: NSObject {
             .appendingPathComponent(folderPrefix + UUID().uuidString, isDirectory: true)
         let preview = ShellPreview(folder: folder, page: webView)
         preview.pressed = urls[index]
+        preview.actions = actions
         #if os(macOS)
         preview.replacing = previous
         #endif
@@ -541,7 +560,7 @@ extension ShellPreview: QLPreviewControllerDataSource, @preconcurrency QLPreview
             frame = seen.1
         }
         guard phase == .opening, !Task.isCancelled else { return }
-        let picture = ShellPictureViewer.Picture(drawn: drawn, frame: frame)
+        let picture = ShellPictureViewer.Picture(drawn: drawn, frame: frame, actions: actions[url] ?? [])
 
         // A link to a file has no picture to open on: a file that comes at
         // once opens in its own viewer (Quick Look for a PDF), with no
@@ -573,6 +592,7 @@ extension ShellPreview: QLPreviewControllerDataSource, @preconcurrency QLPreview
 
         let viewer = ShellPictureViewer(pictures: [picture], at: 0) { [weak self] in self?.place(of: $0.frame) }
         viewer.onClose = { [weak self] in self?.close() }
+        viewer.onAction = { [weak webView] in webView?.evaluateJavaScript(Self.click($0)) }
         guard let top = Self.top(of: webView) else { return close() }
         self.viewer = viewer
         phase = .open
@@ -612,7 +632,8 @@ extension ShellPreview: QLPreviewControllerDataSource, @preconcurrency QLPreview
         func row(_ range: Range<Int>) -> [ShellPictureViewer.Picture] {
             range.compactMap { index in
                 guard let file = fetched[index], Self.isPicture(file) else { return nil }
-                return ShellPictureViewer.Picture(file: file, frame: frames[wanted[index]])
+                return ShellPictureViewer.Picture(file: file, frame: frames[wanted[index]],
+                                                  actions: actions[wanted[index]] ?? [])
             }
         }
         viewer.add(before: row(0..<pressed), after: row(pressed + 1..<wanted.count))

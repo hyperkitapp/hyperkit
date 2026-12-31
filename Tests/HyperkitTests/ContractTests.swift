@@ -4178,6 +4178,29 @@ final class ExtensionTests: XCTestCase {
         XCTAssertTrue(screen.contains("await self?.answer(challenge)"))
     }
 
+    func testAPicturesActionsAreReadByItsAddressAndUnknownShapesAreNone() {
+        let message: [String: Any] = [
+            "kind": "preview",
+            "files": ["https://x.test/a.png", "https://x.test/b.png", "https://x.test/c.png"],
+            "actions": [
+                [["id": "reply-a", "label": "Reply", "icon": "arrowshape.turn.up.left"], ["id": "", "label": "No id"],
+                 ["id": "x"]],
+                [],
+                [["id": "open-c", "label": "Open"]],
+            ],
+            "at": 0,
+        ]
+        let actions = ShellScreen.previewActions(message)
+        XCTAssertEqual(actions[URL(string: "https://x.test/a.png")!],
+                       [ShellPreview.Action(id: "reply-a", label: "Reply", icon: "arrowshape.turn.up.left")])
+        XCTAssertNil(actions[URL(string: "https://x.test/b.png")!])
+        XCTAssertEqual(actions[URL(string: "https://x.test/c.png")!], [ShellPreview.Action(id: "open-c", label: "Open", icon: nil)])
+        // A page from before actions, or one that says something else, has none.
+        XCTAssertTrue(ShellScreen.previewActions(["files": ["https://x.test/a.png"]]).isEmpty)
+        XCTAssertTrue(ShellScreen.previewActions(["files": ["https://x.test/a.png"], "actions": "all"]).isEmpty)
+        XCTAssertTrue(ShellLook.script.contains("data-shell-actions"))
+    }
+
     func testAFileToLookAtKeepsItsPlaceInThePage() {
         let message: [String: Any] = [
             "kind": "preview",

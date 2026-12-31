@@ -118,6 +118,9 @@ enum ShellWalker {
             // The page may still be coming: looked for, for a while.
             for _ in 0..<120 where !Task.isCancelled {
                 draw(model.top.webView)
+                // A picture being looked at is over the page: its viewer's
+                // own buttons come first.
+                if looked(label) { return say("tapped \(label) in the viewer") }
                 if await press(label, in: model.top.webView) { return say("tapped \(label)") }
                 try? await Task.sleep(for: .milliseconds(250))
             }
@@ -170,11 +173,23 @@ enum ShellWalker {
         #endif
     }
 
+    /// Presses what the picture viewer offers for the picture in view, by
+    /// its words, when one is open (an iPhone or iPad).
+    private static func looked(_ label: String) -> Bool {
+        #if os(iOS)
+        var top = window?.rootViewController
+        while let over = top?.presentedViewController { top = over }
+        return (top as? ShellPictureViewer)?.act(named: label) ?? false
+        #else
+        return false
+        #endif
+    }
+
     private static func press(_ label: String, in view: WKWebView) async -> Bool {
         guard let data = try? JSONEncoder().encode(label), let text = String(data: data, encoding: .utf8) else { return false }
         let script = """
         (function(want) {
-          var all = Array.prototype.slice.call(document.querySelectorAll("a, button, [role=button], summary"));
+          var all = Array.prototype.slice.call(document.querySelectorAll("a, button, [role=button], summary, img[id]"));
           var seen = all.filter(function(e) { return e.getClientRects().length > 0; });
           var hit = seen.find(function(e) {
             return "#" + e.id === want || e.textContent.trim() === want || e.getAttribute("aria-label") === want;

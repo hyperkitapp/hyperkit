@@ -164,7 +164,10 @@ final class LookScriptTests: XCTestCase {
     <button><img id="inbutton" alt="in a button" src="/small.png"></button>
     <img id="one" alt="one" src="/small.png" srcset="/small.png 1x, /big.png 2x">
     <img id="two" alt="two" src="/small.png" srcset="/w300.png 300w, /w1200.png 1200w, /w800.png 800w">
-    <img id="three" alt="three" src="/three.png">
+    <img id="three" alt="three" src="/three.png" data-shell-actions="answer gone  mute keep">
+    <a id="answer" href="#answered" data-shell-icon="arrowshape.turn.up.left">Answer</a>
+    <button id="keep" type="button" aria-label="Keep it" onclick="window.__kept = true"></button>
+    <button id="mute" type="button" disabled>Mute</button>
     <a id="pdf" href="/doc.pdf">a PDF</a>
     <a id="nohead" href="/nohead.pdf">a PDF whose server refuses HEAD</a>
     <a id="page" href="/next">a page</a>
@@ -197,6 +200,37 @@ final class LookScriptTests: XCTestCase {
     func posted(after ms: Int = 600) async throws -> [[String: Any]] {
         try await Task.sleep(for: .milliseconds(ms))
         return (try await js("window.__posted") as? [[String: Any]]) ?? []
+    }
+
+    func testAPictureNamesWhatCanBeDoneWithItAndAPressClicksItInThePage() async throws {
+        let server = try Server(page: Self.page)
+        defer { server.listener.cancel() }
+        try await load(server)
+
+        _ = try await js("document.getElementById('three').click()")
+        let all = try await posted()
+        let message = try XCTUnwrap(all.last)
+        let files = try XCTUnwrap(message["files"] as? [String])
+        let named = ShellScreen.previewActions(message)
+
+        // Its page's own link and button, by their ids, with their words
+        // and sign. One that is not in the page, or is off, is left out.
+        let three = try XCTUnwrap(files.first { $0.hasSuffix("/three.png") }.flatMap(URL.init(string:)))
+        XCTAssertEqual(named[three], [
+            ShellPreview.Action(id: "answer", label: "Answer", icon: "arrowshape.turn.up.left"),
+            ShellPreview.Action(id: "keep", label: "Keep it", icon: nil),
+        ])
+        // A picture that names none has none.
+        XCTAssertEqual(named.count, 1)
+
+        // A press is a click on that element, in the page.
+        _ = try? await js(ShellPreview.click(ShellPreview.Action(id: "keep", label: "Keep it")))
+        let kept = try await js("window.__kept === true") as? Bool
+        XCTAssertEqual(kept, true)
+        // An id is never read as script.
+        _ = try? await js(ShellPreview.click(ShellPreview.Action(id: "\"];window.__broke=true;[\"", label: "x")))
+        let broke = try await js("window.__broke === true") as? Bool
+        XCTAssertEqual(broke, false)
     }
 
     func testATappedPictureOpensWithItsBytesAndTheRowOfThePagesPictures() async throws {

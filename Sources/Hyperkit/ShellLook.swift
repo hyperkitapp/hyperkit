@@ -17,6 +17,10 @@ import Foundation
 ///   so it is usually known when the finger lifts; a click that comes first
 ///   waits for it, never more than `wait` ms, and then goes on as a link.
 ///
+/// - A picture's actions: a picture that names links or buttons of its page
+///   (`data-shell-actions`, their ids) has them in the viewer while it is in
+///   view; a press on one closes the viewer and clicks it in the page.
+///
 /// A browser has no bridge: a picture is a picture and a link a link.
 enum ShellLook {
     /// How long a link's click waits for its type before it goes on.
@@ -81,6 +85,20 @@ enum ShellLook {
         if (x && img.naturalWidth) { return Math.round(img.naturalWidth * x); }
         return null;
       }
+      // What can be done with a picture while it is looked at: the page's
+      // own links and buttons it names (`data-shell-actions`, their ids),
+      // each with its words and sign as a bar's item has them.
+      function lookActions(img) {
+        var found = [];
+        (img.getAttribute("data-shell-actions") || "").split(/\\s+/).forEach(function(id) {
+          var el = id && document.getElementById(id);
+          if (!el || el.disabled) { return; }
+          var label = el.getAttribute("data-shell-label") || el.getAttribute("aria-label") || (el.textContent || "").trim();
+          if (!label) { return; }
+          found.push({ id: id, label: label, icon: el.getAttribute("data-shell-icon") });
+        });
+        return found;
+      }
       function lookRow() {
         return Array.prototype.filter.call(document.images, lookable);
       }
@@ -118,7 +136,7 @@ enum ShellLook {
       function lookPicture(img) {
         if (lookBusy) { return; }
         lookBusy = true;
-        var files = [], frames = [], seen = {}, at = 0;
+        var files = [], frames = [], actions = [], seen = {}, at = 0;
         lookRow().forEach(function(each) {
           var file = lookLargest(each);
           if (!file) { return; }
@@ -127,13 +145,14 @@ enum ShellLook {
             files.push(file);
             var box = each.getBoundingClientRect();
             frames.push([box.left, box.top, box.width, box.height]);
+            actions.push(lookActions(each));
           }
           if (each === img) { at = seen[file]; }
         });
         var shown = img.currentSrc || img.src;
         lookBytes(img).then(function(found) {
           lookBusy = false;
-          post({ kind: "preview", files: files, frames: frames, at: at, picture: true,
+          post({ kind: "preview", files: files, frames: frames, actions: actions, at: at, picture: true,
                  shown: shown, bytes: found && found.bytes, type: found && found.type,
                  width: lookLargestWidth(img) });
         });

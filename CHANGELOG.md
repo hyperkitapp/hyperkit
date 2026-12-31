@@ -4,6 +4,14 @@ Each release is a git tag. Newest first. The commit a tag points at has the
 long version. A release sets the same version in `elixir/mix.exs` and
 `elixir/package.json`; CI fails when they differ.
 
+## 0.47
+
+- **0.47.0** What can be done with a picture. A picture names links and
+  buttons of its own page (`data-shell-actions`, their ids), and the viewer on
+  an iPhone or iPad shows them as buttons under it while it is in view; a
+  press closes the viewer and clicks that element in the page. A Mac's Quick
+  Look panel shows none. Earlier builds and browsers read nothing of it.
+
 ## 0.46
 
 - **0.46.0** Every pane comes back when the server does. A screen that failed

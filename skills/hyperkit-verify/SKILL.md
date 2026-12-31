@@ -87,7 +87,7 @@ xcrun simctl launch --console-pty <device> <bundle id> -walk "open:/threads; rep
 | `open:/path` | loads a path of the origin in the main screen, and waits for it |
 | `sheet:/path` | presents it as a sheet, and waits for it |
 | `tab:id` | opens a tab, by its `data-shell-tab`, and waits for it |
-| `tap:words` | presses the first link or button in the top page with those words, that `aria-label`, or that `#id` |
+| `tap:words` | presses the first link or button in the top page with those words, that `aria-label`, or that `#id`; a picture by its `#id`, which opens the viewer; and, while the viewer is open, what it offers for the picture in view (`data-shell-actions`), by its words |
 | `item:id` | presses an item of the bar, by its `data-shell-item` |
 | `back` | closes the top screen |
 | `wait:2` | waits, in seconds: after a `tap`, whose page the walk does not wait for |

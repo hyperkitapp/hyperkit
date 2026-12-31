@@ -995,7 +995,7 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
                 // One look at a time: a tap while one opens or is open
                 // opens nothing more (`ShellPreview.current`).
                 ShellPreview.show(files, at: at, frames: Self.previewFrames(dict), shown: Self.previewShown(dict),
-                                  from: webView) { [weak self] challenge in
+                                  actions: Self.previewActions(dict), from: webView) { [weak self] challenge in
                     await self?.answer(challenge) ?? (.performDefaultHandling, nil)
                 }
             }
@@ -1297,6 +1297,25 @@ extension ShellScreen: WKNavigationDelegate {
         for (raw, frame) in zip(named, frames) where frame.count == 4 && frame[2] > 0 && frame[3] > 0 {
             guard let url = URL(string: raw) else { continue }
             found[url] = CGRect(x: frame[0], y: frame[1], width: frame[2], height: frame[3])
+        }
+        return found
+    }
+
+    /// What a `preview` message says can be done with each picture, by its
+    /// address: the page's own links and buttons that picture names
+    /// (`data-shell-actions`), by their ids, with their words and signs.
+    static func previewActions(_ message: [String: Any]) -> [URL: [ShellPreview.Action]] {
+        guard let named = message["files"] as? [String],
+              let actions = message["actions"] as? [[[String: Any]]] else { return [:] }
+        var found: [URL: [ShellPreview.Action]] = [:]
+        for (raw, each) in zip(named, actions) {
+            guard let url = URL(string: raw) else { continue }
+            let known = each.compactMap { one -> ShellPreview.Action? in
+                guard let id = one["id"] as? String, !id.isEmpty,
+                      let label = one["label"] as? String, !label.isEmpty else { return nil }
+                return ShellPreview.Action(id: id, label: label, icon: one["icon"] as? String)
+            }
+            if !known.isEmpty { found[url] = known }
         }
         return found
     }
