@@ -1276,7 +1276,11 @@ public final class ShellStackModel: ObservableObject {
     /// longer declares) is small, and connecting takes round trips. With no
     /// limit of its own, a page a network away was held for all of
     /// `arrivalLimit`, every time.
-    public static var connectionLimit: Duration = .milliseconds(200)
+    public static var connectionLimit: Duration = .milliseconds(100)
+
+    /// How long a covered screen stays connected before it lets go of its
+    /// connection (`ShellScreen.setSuspended`).
+    public static var coveredLimit: Duration = .seconds(30)
 
     /// Put `url` in a lane's root. A root kept from before comes back as
     /// it stands (no load, no blank frame: its page stayed connected).
@@ -4005,7 +4009,11 @@ public struct ShellScreenView: View {
                 // screen just pushed or presented, on a slow link): never
                 // only a blank (`SlowLoad`).
                 SlowLoad(waiting: screen.requestedURL != nil && screen.state == nil && screen.loadFailure == nil)
-                if screen.loadFailure != nil {
+                if screen.keepsPage {
+                    OfflineNote(screen: screen)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .transition(.opacity)
+                } else if screen.loadFailure != nil {
                     OfflineView(screen: screen, originHint: Self.offlineOriginHint)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(

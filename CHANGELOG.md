@@ -4,6 +4,17 @@ Each release is a git tag. Newest first. The commit a tag points at has the
 long version. A release sets the same version in `elixir/mix.exs` and
 `elixir/package.json`; CI fails when they differ.
 
+## 0.49
+
+- **0.49.0** Quicker to show, calmer when the connection is poor. A page
+  loaded off screen is shown as soon as it is ready: its report after
+  connecting waited for a frame that a page in no window never draws, so each
+  was held for the whole of `connectionLimit`, which is now 0.1s. A screen
+  that is covered keeps its connection for 30 seconds (`coveredLimit`), so
+  going back to it has nothing to reconnect. A page that reloads itself and
+  cannot reach its server stays on screen with one line over it, where the
+  offline card took its place. Nothing on the wire changes.
+
 ## 0.48
 
 - **0.48.1** A press on what a picture's page offers (`data-shell-actions`)

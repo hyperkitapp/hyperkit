@@ -102,3 +102,25 @@ struct OfflineView: View {
         }
     }
 }
+
+/// Over a page that is still there to read when its server cannot be reached
+/// (`ShellScreen.keepsPage`): one line, which goes when the server answers.
+/// The shell keeps trying; a tap tries now.
+struct OfflineNote: View {
+    @ObservedObject var screen: ShellScreen
+    @Environment(\.shellConfiguration) private var type
+
+    var body: some View {
+        Button(action: { screen.tryAgain(quietly: true) }) {
+            Label("No connection. Trying again…", systemImage: "wifi.slash")
+                .font(type.font(.footnote, weight: .medium))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(.regularMaterial, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 8)
+        .accessibilityHint("Tries again now")
+    }
+}

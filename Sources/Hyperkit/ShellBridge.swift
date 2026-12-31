@@ -657,8 +657,11 @@ public enum ShellBridge {
       // (a header item the page as served had and the connected page has
       // not) is said at once, a beat after the patch as a navigation's is,
       // not when the observer below next comes round. The shell holds a
-      // screen it has not shown yet until this report.
+      // screen it has not shown yet until this report, so it is made at once
+      // as well: a page in no window draws no frame, and one waited for
+      // here never came.
       window.addEventListener("phx:page-loading-stop", function() {
+        state();
         requestAnimationFrame(function() { setTimeout(function() { state(); }, 50); });
       });
 

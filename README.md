@@ -257,7 +257,7 @@ covers (`0px` where no bar covers the screen, as in a sheet). Every window the a
 those classes: the app draws the bar on every window, at every width, and the
 page draws none of its own (`.shell-toolbar [data-shell-chrome] { display: none; }`).
 
-A screen that is covered or in a hidden tab is disconnected from LiveView and
+A screen that is covered or in a hidden tab is disconnected from LiveView after 30 seconds and
 reconnected when it shows again, except the few the app keeps connected on
 purpose: warm screens, the drawer, and the last few tab roots (the protocol's
 section 5 lists them). That reads `window.liveSocket`, so keep the

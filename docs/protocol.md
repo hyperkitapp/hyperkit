@@ -1180,7 +1180,9 @@ A browser and an older app never send it.
 ### Screens that are not showing
 
 A screen that is covered, or in a tab that is not selected, is told to let go
-of its connection, and to take it back when it shows again:
+of its connection after `ShellStackModel.coveredLimit` (30 seconds, from
+0.49.0; at once before), and to take it back when it shows again. One gone
+back to sooner never lost it. The whole app put away lets go at once:
 
 ```js
 window.liveSocket && window.liveSocket.disconnect()
@@ -1210,7 +1212,7 @@ drawn and current the moment they do:
   document has reported and the first connection, if any, has settled.
   From 0.38.10, subresources still loading do not hold the page back. From
   0.42.0 a page that has reported waits for its connection no longer than
-  `ShellStackModel.connectionLimit` (0.2s), so what a page declares as served
+  `ShellStackModel.connectionLimit` (0.1s; 0.2s before 0.49.0), so what a page declares as served
   should be what it declares once connected. After
   `ShellStackModel.arrivalLimit` (0.9s) it is shown as it stands.
 - A window's first page. A lane is not shown until its root's first page
@@ -1251,7 +1253,9 @@ an HTTP error (any 4xx or 5xx), or its load fails for a reason other than the
 network, the app does not show that error page: a pushed screen is dropped, so
 the one beneath shows, and a root falls back to the origin. The failed address
 is forgotten, so the next launch does not try it again. When the network is
-the problem the place is kept, and the offline screen says so, with Retry. The
+the problem the place is kept, and the offline screen says so, with Retry.
+From 0.49.0 a page already on screen that reloads and cannot reach its server
+stays there to read, with one line over it, until the server answers. The
 origin's own errors are shown as they always are. A page reloaded because the
 system ended its process while the app was in the background (after a long
 suspension) is treated the same way. A build of 0.3.0 or earlier shows the

@@ -42,6 +42,26 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
     /// or its connection was lost on the way. Not `committedSinceLoad`,
     /// which a page that reloads itself never clears.
     private var undelivered = false
+    /// The page in the web view is the last one that reported: nothing has
+    /// replaced it, and its process lives. A load that failed before its
+    /// document came leaves it as it was, readable.
+    private var documentStands = false
+    /// What was last asked of the server, by the shell or by the page.
+    private var asked: URL?
+    /// What the bar drew from that page, set aside while another loads.
+    private var stood: (mark: ShellMark?, atTop: Bool, headingKnown: Bool, headingVisible: Bool)?
+
+    /// The server cannot be reached for the very page that is on screen (it
+    /// reloads itself when its connection does not come back). The page is
+    /// kept, with a line over it: words a person was reading are worth more
+    /// than a card in their place.
+    var keepsPage: Bool {
+        guard documentStands, awaitsServer, let asked, let shown = state.flatMap({ URL(string: $0.url) }) else { return false }
+        return ShellStackModel.sameAddress(asked, shown)
+    }
+    /// Where to look again: for a page kept, where it is.
+    private var again: URL? { keepsPage ? asked : requestedURL }
+
     /// When this screen was last tried again by itself.
     private var triedAgain: ContinuousClock.Instant?
 
@@ -59,10 +79,11 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
         let now = ContinuousClock.now
         if let triedAgain, now - triedAgain < .seconds(2) { return }
         triedAgain = now
-        guard quietly, let url = requestedURL else { return retry() }
+        guard quietly || keepsPage, let url = again else { return retry() }
         // Not `load`: that waits for a first page anew, which would take the
         // failure off the screen at every try.
         restoring = false
+        asked = url
         webView.load(URLRequest(url: url))
         armLoadWatchdog()
     }
@@ -92,20 +113,20 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
     /// document has reported and nothing is on its way (for a page with a
     /// loading lifecycle, its first connection is up), for a few frames
     /// running, so what it does as it connects (scrolling to its place) is
-    /// done too. A page that has reported waits for its connection no
-    /// longer than `ShellStackModel.connectionLimit`.
+    /// done too. From its first report a page is waited for no longer than
+    /// `ShellStackModel.connectionLimit`.
     public func drawn(within limit: Duration) async {
         let clock = ContinuousClock()
         let end = clock.now + limit
         var quiet = 0
         var reported: ContinuousClock.Instant?
         // A page that has failed has its failure to show, now.
-        while !Task.isCancelled, clock.now < end, quiet < 6, loadFailure == nil {
+        while !Task.isCancelled, clock.now < end, quiet < 3, loadFailure == nil {
             quiet = settled ? quiet + 1 : 0
             if state == nil || documentPending { reported = nil } else if reported == nil { reported = clock.now }
-            if let reported, !settled, clock.now >= reported + ShellStackModel.connectionLimit { return }
+            if let reported, clock.now >= reported + ShellStackModel.connectionLimit { return }
             // A frame's time, kept: what is waited on is `settled` holding
-            // for six frames running, and no one signal says that; `limit`
+            // for three frames running, and no one signal says that; `limit`
             // bounds the whole wait.
             try? await Task.sleep(for: .milliseconds(16))
         }
@@ -201,8 +222,9 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
 
     /// Retry the last intent (the offline screen's one button).
     public func retry() {
+        let url = again
         loadFailure = nil
-        if let url = requestedURL { load(url) } else { reload() }
+        if let url { load(url) } else { reload() }
     }
 
     /// A failure of the network, not of the place: the offline card says
@@ -488,6 +510,7 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
     public func load(_ url: URL) {
         restoring = false
         requestedURL = url
+        asked = url
         webView.load(URLRequest(url: url))
         armLoadWatchdog()
         awaitArrival()
@@ -499,6 +522,7 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
     /// replay a credential.
     public func load(_ request: URLRequest) {
         requestedURL = origin
+        asked = nil
         webView.load(request)
         armLoadWatchdog()
         awaitArrival()
@@ -638,7 +662,8 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
         arrival?.cancel()
         loadWatchdog?.cancel()
         webView.stopLoading()
-        setSuspended(true)
+        lettingGo?.cancel()
+        connect(false)
         onEvent = nil
         navigationPolicy = { _ in false }
         presentFromResponse = nil
@@ -915,8 +940,10 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
     }
 
     /// Suspend/resume (design doc §5): a fully covered screen drops its
-    /// LiveSocket; the document stays warm. Resume reconnects → LiveView
-    /// rejoins → fresh render, so staleness is structurally impossible.
+    /// LiveSocket after `ShellStackModel.coveredLimit`; the document stays
+    /// warm. Most screens covered are gone back to within seconds, and one
+    /// still connected has nothing to reconnect or redraw. Resume reconnects →
+    /// LiveView rejoins → fresh render, so staleness is structurally impossible.
     public func setSuspended(_ suspended: Bool) {
         setSuspended(suspended, wholeApp: false)
     }
@@ -927,10 +954,26 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
     /// it was away.
     func setSuspended(_ suspended: Bool, wholeApp: Bool) {
         if !suspended, !wholeApp { extensionsShown() }
-        let js = suspended
-            ? "window.liveSocket && window.liveSocket.disconnect()"
-            : "window.liveSocket && window.liveSocket.connect()"
-        webView.evaluateJavaScript(js)
+        lettingGo?.cancel()
+        lettingGo = nil
+        if !wholeApp { covered = suspended }
+        if !suspended { connect(true) } else if wholeApp { connect(false) }
+        // Covered, or back with the app and still covered.
+        guard covered, !(suspended && wholeApp) else { return }
+        lettingGo = Task { @MainActor [weak self] in
+            // The time itself: nothing to wait on but it.
+            try? await Task.sleep(for: ShellStackModel.coveredLimit)
+            guard !Task.isCancelled, let self else { return }
+            self.connect(false)
+        }
+    }
+
+    /// Another screen covers this one whole.
+    private var covered = false
+    private var lettingGo: Task<Void, Never>?
+
+    private func connect(_ on: Bool) {
+        webView.evaluateJavaScript("window.liveSocket && window.liveSocket.\(on ? "connect" : "disconnect")()")
     }
 
     /// The page's screen is in view again: each extension is told.
@@ -1069,6 +1112,7 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
         if documentPending { documentPending = false }
         if navigating { navigating = false }
         stateOwed = false
+        documentStands = true
         if committedSinceLoad, self.state == nil {
             loadWatchdog?.cancel()
             if reportTimedOut, loadFailure == .timedOut { loadFailure = nil }
@@ -1126,6 +1170,7 @@ extension ShellScreen: WKNavigationDelegate {
     /// reload forever, so a fourth death within a minute stops and shows
     /// the offline card, whose Retry starts over.
     public func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        documentStands = false
         let now = Date()
         processDeaths = processDeaths.filter { now.timeIntervalSince($0) < 60 } + [now]
         guard processDeaths.count <= 3 else {
@@ -1148,6 +1193,8 @@ extension ShellScreen: WKNavigationDelegate {
         _ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!
     ) {
         undelivered = true
+        asked = webView.url
+        if documentStands { stood = stood ?? (mark, atTop, headingKnown, headingVisible) }
         mark = nil
         atTop = true
         // A new document: a look opening from the old one is let go.
@@ -1184,6 +1231,8 @@ extension ShellScreen: WKNavigationDelegate {
         acked = false
         committedSinceLoad = true
         undelivered = false
+        documentStands = false
+        stood = nil
         loadWatchdog?.cancel()
         // A committed document answers "why is this screen blank": ours →
         // all clear; a FOREIGN host we never navigated to → the captive-
@@ -1205,6 +1254,10 @@ extension ShellScreen: WKNavigationDelegate {
     ) {
         documentPending = false
         navigating = false
+        if documentStands, let stood {
+            (mark, atTop, headingKnown, headingVisible) = stood
+            self.stood = nil
+        }
         if restoring, !Self.isNetworkFailure(error), restoreFailed?(self, requestedURL) == true {
             restoring = false
             loadWatchdog?.cancel()

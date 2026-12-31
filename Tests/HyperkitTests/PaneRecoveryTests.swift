@@ -122,9 +122,72 @@ final class PaneRecoveryTests: XCTestCase {
         // As a live page does when its socket cannot join again.
         _ = try? await drawer.webView.evaluateJavaScript("location.reload(); 1")
         try await until("failed") { drawer.awaitsServer }
+        XCTAssertTrue(drawer.keepsPage, "what was being read stays, with a line over it")
+        let words = try await drawer.webView.evaluateJavaScript("document.querySelector('main').textContent") as? String
+        XCTAssertEqual(words, "ok")
         try site.start()
         model.start()
         try await until("back") { drawer.loadFailure == nil && !drawer.documentPending }
+        XCTAssertFalse(drawer.keepsPage)
+    }
+
+    func testAPageThatWentSomewhereElseAndFailedShowsItsFailure() async throws {
+        try site.start()
+        let screen = screen("list")
+        try await until("it was there") { screen.state != nil }
+        site.stop()
+        try await Task.sleep(for: .milliseconds(300))
+        screen.load(origin.appending(path: "side"))
+        try await until("failed") { screen.awaitsServer }
+        XCTAssertFalse(screen.keepsPage, "the page there is not the one asked for")
+        // One whose process died has nothing left to read.
+        screen.load(origin.appending(path: "list"))
+        try await until("failed again") { screen.awaitsServer }
+        XCTAssertTrue(screen.keepsPage)
+        screen.webViewWebContentProcessDidTerminate(screen.webView)
+        XCTAssertFalse(screen.keepsPage)
+    }
+
+    /// A page in no window draws no frame: its report after its first
+    /// connection must not wait for one.
+    func testAPageOffScreenSettlesOnceItsConnectionIsUp() async throws {
+        let screen = ShellScreen(origin: URL(string: "https://x.test")!)
+        screen.webView.loadHTMLString("""
+            <!doctype html><html><body><main>ok</main><script>
+            const say = on => dispatchEvent(new CustomEvent("phx:page-loading-" + (on ? "start" : "stop"), {detail: {kind: "initial"}}));
+            addEventListener("DOMContentLoaded", () => { say(true); setTimeout(() => say(false), 50) })
+            </script></body></html>
+            """, baseURL: URL(string: "https://x.test/a")!)
+        try await until("settled", seconds: 5) { screen.settled }
+    }
+
+    func testACoveredScreenKeepsItsConnectionForAWhile() async throws {
+        let limit = ShellStackModel.coveredLimit
+        ShellStackModel.coveredLimit = .milliseconds(400)
+        defer { ShellStackModel.coveredLimit = limit }
+        let screen = ShellScreen(origin: URL(string: "https://x.test")!)
+        screen.webView.loadHTMLString(
+            "<!doctype html><html><body><script>window.said = []; window.liveSocket = {connect() { said.push('on') }, disconnect() { said.push('off') }}</script></body></html>",
+            baseURL: URL(string: "https://x.test/a")!)
+        try await until("there") { screen.state != nil }
+        func said() async throws -> String { try await screen.webView.evaluateJavaScript("said.join()") as? String ?? "" }
+        // Covered and gone back to: never let go.
+        screen.setSuspended(true)
+        try await Task.sleep(for: .milliseconds(100))
+        screen.setSuspended(false)
+        try await Task.sleep(for: .milliseconds(600))
+        var heard = try await said()
+        XCTAssertEqual(heard, "on")
+        // Left covered: let go once.
+        screen.setSuspended(true)
+        try await Task.sleep(for: .milliseconds(700))
+        heard = try await said()
+        XCTAssertEqual(heard, "on,off")
+        // The app put away lets go at once.
+        screen.setSuspended(false)
+        screen.setSuspended(true, wholeApp: true)
+        heard = try await said()
+        XCTAssertEqual(heard, "on,off,on,off")
     }
 
     func testWithEveryScreenFailedOneAsksUntilTheServerIsBack() async throws {

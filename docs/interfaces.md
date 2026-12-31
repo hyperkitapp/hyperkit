@@ -386,7 +386,7 @@ resolver's).
 - **Loading → live.** The screen loads its URL. The first `state` makes it live,
   and the ack hands the page its chrome geometry.
 - **Live → suspended.** A screen that is covered, and the top of a tab that is not
-  shown, is told `liveSocket.disconnect()`. The document stays warm. Some screens
+  shown, is told `liveSocket.disconnect()` after 30 seconds. The document stays warm. Some screens
   stay connected though not shown (the screen to the left of a tab's root, the
   last few roots a tab has shown, a root on its way); the protocol's "Screens
   that are not showing" lists them.
@@ -397,7 +397,9 @@ resolver's).
   its first paint. It renders before it is presented.
 - **Died.** The web process was reclaimed: reload the URL. The scripts come back
   with the new document. A fourth death within a minute shows the offline card.
-- **Failed.** A provisional failure (offline, DNS, timeout) shows the offline
+- **Failed over a page.** The page on screen reloads and its server cannot be
+  reached: it stays, with one line over it, and the shell keeps trying.
+- **Failed.** Any other provisional failure (offline, DNS, timeout) shows the offline
   card, whose Retry starts over.
 
 **History and back.** WebKit's back/forward swipe is off on every screen. Back is
