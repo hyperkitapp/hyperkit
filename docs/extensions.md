@@ -35,7 +35,8 @@ public protocol ShellExtension: AnyObject {
 
 - **On where the app can offer it.** `available(in:)` reads what the app
   already declares: dictation is on when the Info.plist says why the app uses
-  the microphone, purchases in any app bundle (a `.app`) with a bundle
+  the microphone, notifications in an iPhone or iPad app that names a
+  keychain group for them, purchases in any app bundle (a `.app`) with a bundle
   identifier, which is what the App Store knows it by. There is no setting to turn one on. A built-in extension is
   listed in `ShellExtensions.builtIn`; every screen gets the available ones.
 - **One per screen, state per app.** Each screen has its own instance, which

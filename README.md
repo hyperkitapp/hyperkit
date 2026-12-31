@@ -44,7 +44,7 @@ so what one says the other says.
 ## Install
 
 ```swift
-.package(url: "https://github.com/hyperkitapp/hyperkit", from: "0.47.0")
+.package(url: "https://github.com/hyperkitapp/hyperkit", from: "0.48.0")
 ```
 
 ## The app
@@ -276,7 +276,7 @@ There are three places, and most work is in the first.
 | **Your web app** | what each page is and how it opens | pages, tabs, titles, which link is a sheet, when a flow is done |
 | **Your native app** | what is only your product's, and only a device can do | the origin, the user agent's product, sign-in with a provider that refuses web views, your URL scheme, the icon, purchases' product ids |
 | **Hyperkit** | what every app of this kind would otherwise write | the bar, sheets, panes, previews, the keyboard, opening links outside, requests as the signed-in person |
-| **An extension, in Hyperkit** | what some apps want and most do not. It is on only where an app declares it | dictation, purchases |
+| **An extension, in Hyperkit** | what some apps want and most do not. It is on only where an app declares it | dictation, purchases, notifications |
 
 Ask in that order. If a page can say it, it goes in the page, and shipping it
 is a deploy. If it needs the device and only your product wants it, it goes in
@@ -453,6 +453,24 @@ so a page offers it only where it is. A Mac app also needs the audio-input
 entitlement. The
 events and what each says are in [docs/protocol.md](docs/protocol.md), under
 "Dictation".
+
+## Notifications
+
+A page's server can send notifications nobody on the way can read: the words
+are sealed for one device and opened on it. `window.shellNotifications.enable()`
+asks the person and gives the page where to send and the key to seal with. The
+app needs three things of its own:
+
+- a notification service extension that is `ShellNoticeService` and nothing
+  more (`import HyperkitNotices`; `final class NotificationService: ShellNoticeService {}`)
+- a keychain group both can read, named in both Info.plists as
+  `HyperkitNoticeKeychainGroup`. List the app's own group before it in the
+  entitlement: the first is where every other item it keeps goes
+- `@UIApplicationDelegateAdaptor private var notices: ShellNotificationDelegate`,
+  the push entitlement, and `remote-notification` among `UIBackgroundModes`
+
+What was pressed is `ShellNotifications.pressed`: open it, then `take()`. The
+wire is in [docs/protocol.md](docs/protocol.md), under "Notifications".
 
 ## Purchases
 

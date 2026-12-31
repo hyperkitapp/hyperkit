@@ -91,6 +91,25 @@ writing a new one.
   test: the extension talks to a protocol (`ShellStorefront`), and the
   contract tests answer for it.
 
+## Traps notifications found
+
+- `registerForRemoteNotifications` says nothing at all while the push
+  service can't be reached. Whatever waits on it needs a limit.
+- `simctl push` adds a local notification: a notification service extension
+  never runs for it, and a silent push (`content-available` alone) is
+  refused. The lock screen, the press and `keep` can be tried with it; the
+  opening of a sealed notice and a silent withdrawal need a real push to a
+  device. Open what the server sealed with `SealedNotice.swift` compiled on
+  the Mac to check the two agree.
+- `notificationSettings()` that never returns on a simulator is the
+  simulator: its `dasd` can wait on itself, and SpringBoard's notification
+  server on it. `xcrun simctl spawn <id> launchctl kickstart -k
+  user/$(id -u)/com.apple.dasd` frees it; a restart does not.
+- An app that adds a keychain group keeps its own first in the entitlement.
+  New items go to the first one, and what was saved before is found there.
+- A notice about the page in view is not shown over it, so a test one must
+  lead to some other page.
+
 ## Check before calling it done
 
 - `swift test`, with the contract test for what changed.

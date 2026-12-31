@@ -3736,7 +3736,7 @@ final class ExtensionTests: XCTestCase {
         for file in ["ShellStack", "ShellScreen", "ShellBridge", "ShellConfiguration"] {
             let source = try String(contentsOf: root.appendingPathComponent("Sources/Hyperkit/\(file).swift"), encoding: .utf8)
             let code = source.split(separator: "\n").filter { !$0.drop(while: { $0 == " " }).hasPrefix("//") }.joined(separator: "\n")
-            for name in ["ShellDictation", "ShellPurchases", "ShellMicrophones"] {
+            for name in ["ShellDictation", "ShellPurchases", "ShellNotifications", "ShellMicrophones"] {
                 XCTAssertFalse(code.contains(name), "\(file) names \(name)")
             }
         }

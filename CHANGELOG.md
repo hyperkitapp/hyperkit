@@ -4,6 +4,16 @@ Each release is a git tag. Newest first. The commit a tag points at has the
 long version. A release sets the same version in `elixir/mix.exs` and
 `elixir/package.json`; CI fails when they differ.
 
+## 0.48
+
+- **0.48.0** Notifications nobody on the way can read. In an app that names a
+  keychain group for them, `window.shellNotifications` asks the person and
+  gives the page's server where to send and a key of this device's own; what
+  is sealed with it is opened on the device before it is shown
+  (`HyperkitNotices`), and taken back when it is over. A push service that
+  does not answer is said to be so after ten seconds. Earlier builds, a
+  Mac's and browsers have no such object.
+
 ## 0.47
 
 - **0.47.0** What can be done with a picture. A picture names links and

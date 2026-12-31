@@ -48,7 +48,7 @@ public extension ShellExtension {
 /// (`ShellConfiguration.extensions`). Each one on where the app can offer it.
 @MainActor
 public enum ShellExtensions {
-    public static let builtIn: [any ShellExtension.Type] = [ShellDictation.self, ShellPurchases.self]
+    public static let builtIn: [any ShellExtension.Type] = [ShellDictation.self, ShellPurchases.self, ShellNotifications.self]
 
     /// The built-in extensions this app can offer.
     public static func available(in bundle: Bundle = .main) -> [any ShellExtension.Type] {

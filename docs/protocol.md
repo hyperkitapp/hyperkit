@@ -1439,6 +1439,64 @@ A Mac app also needs the `com.apple.security.device.audio-input`
 entitlement, or every session ends in `denied`. An app of 0.17.1 or
 earlier has no `window.shellDictation`.
 
+### Notifications
+
+A page's own server can send notifications to the device the page is open on,
+through the push service, while nobody but the device can read them. On in an
+iPhone or iPad app that names the keychain group it shares with its
+notification service extension (`HyperkitNoticeKeychainGroup` in both
+Info.plists). An app that names none, a Mac's, a browser, and Hyperkit 0.47 or
+earlier have no `window.shellNotifications`, and the `<html>` element has no
+`shell-notifications` class.
+
+```js
+const now = await window.shellNotifications.enable()   // on a press
+// {status: "on", address: {token, key, env}} | {status: "refused"} | {status: "failed", reason}
+if (now.address) sendToServer(now.address)
+```
+
+| `window.shellNotifications` | Answers |
+| --- | --- |
+| `status()` | how things stand, asking the person nothing: `on` with the `address`, `off` (never turned on for this origin), `refused` (the person said no to the app: only the system's settings change it), `failed` with a `reason` |
+| `enable()` | the same, after asking the person if they were never asked |
+| `disable()` | the same, with this origin's key thrown away: nothing sealed with it can be opened again |
+| `keep(ids, {server})` | takes every notification of `server`'s off the device but these. For a page to call as it opens, with what still stands |
+| `settings()` | the system's settings for this app's notifications |
+
+The `address` is for the page's server to keep with the device: `token` is the
+push service's, in hex; `env` is the side of the push service it is of,
+`production` or `sandbox`; `key` is 32 random bytes in base64, made on the
+device for this origin alone. Send it again whenever the page opens: a token
+changes. It answers under the object with `shell:notifications` window events,
+whose `type` is the method's name and whose `id` is the request's.
+
+**What is sent.** Only the holder of the app's push key can send to it, so a
+server hands its notifications to the app's maker, who passes them on. To keep
+the words from both, the server seals them:
+
+```json
+{"aps": {"alert": {"title": "Something to see"}, "mutable-content": 1},
+ "shell": {"id": "n1", "box": "<base64>"}}
+```
+
+`box` is AES-256-GCM with the device's `key`: a 12-byte nonce, the sealed
+words, the 16-byte tag. The additional data is `id`, so one cannot be shown as
+another. The words are JSON: `title`, `body`, and, each optional, `path` (where
+a press leads on that server), `thread` (what it is stacked with; the path when
+unsaid) and `server` (the server's own word for itself, handed to the app with
+a press). Fields the app does not know are left alone, and spaces may follow,
+to hide the length. The device opens it before showing it. One it cannot open
+is shown with the plain `alert`, so that must be true of any. Send it with
+`apns-collapse-id` set to `id`: sent again, it takes the first one's place.
+
+**Taking one back.** `{"aps": {"content-available": 1}, "shell": {"withdraw": ["n1"]}}`,
+as a background push, takes them off the device with the app never opened. The
+system may hold a background push back, so a page also calls `keep` as it
+opens.
+
+A press is the app's to follow (`ShellNotifications.pressed`): it knows which
+of its servers sent it.
+
 ### Purchases
 
 An extension (docs/extensions.md). A page sells through the App Store: the
