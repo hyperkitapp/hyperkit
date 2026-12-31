@@ -1327,6 +1327,9 @@ public final class ShellStackModel: ObservableObject {
             guard let self, let next, let i = self.laneIndex(laneID),
                   self.lanes[i].arriving === next else { return }
             self.lanes[i].arriving = nil
+            // It was waited for here. Its own wait runs beside this one and
+            // can end some frames later: the lane was blank for those.
+            next.markArrived()
             self.setRoot(next, in: i)
             then()
         }

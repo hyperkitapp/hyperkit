@@ -6,6 +6,9 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## 0.49
 
+- **0.49.1** A page picked in a phone's list slides in with no blank before
+  it. The page was waited for twice, side by side, and the window stood empty
+  for the frames between the two.
 - **0.49.0** Quicker to show, calmer when the connection is poor. A page
   loaded off screen is shown as soon as it is ready: its report after
   connecting waited for a frame that a page in no window never draws, so each

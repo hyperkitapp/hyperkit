@@ -148,6 +148,30 @@ final class PaneRecoveryTests: XCTestCase {
         XCTAssertFalse(screen.keepsPage)
     }
 
+    /// A root shown is one that has been waited for: a lane that waited for
+    /// it again was blank in between.
+    func testARootPickedInTheDrawerIsNeverShownBlank() async throws {
+        try site.start()
+        let model = model()
+        defer { model.stop() }
+        model.wideLayout = false
+        model.start()
+        let drawer = screen("list")
+        model.lanes[0].drawer = drawer
+        drawer.onEvent = model.root.onEvent
+        try await until("there") { model.root.arrived && drawer.state != nil }
+        for path in ["one", "two", "three"] {
+            let was = model.root
+            var shown: [Bool] = []
+            let watch = model.$lanes.sink { if $0[0].root !== was { shown.append($0[0].root.arrived) } }
+            defer { watch.cancel() }
+            drawer.onEvent?(drawer, .navigate(origin.appending(path: path), .push, nil))
+            try await until("shown") { model.root !== was }
+            XCTAssertFalse(shown.isEmpty)
+            XCTAssertFalse(shown.contains(false), "blank as it was shown")
+        }
+    }
+
     /// A page in no window draws no frame: its report after its first
     /// connection must not wait for one.
     func testAPageOffScreenSettlesOnceItsConnectionIsUp() async throws {
@@ -201,10 +225,11 @@ final class PaneRecoveryTests: XCTestCase {
         // Two tries that find nobody leave the failure standing.
         var blinks = 0
         let watch = model.root.$loadFailure.dropFirst().sink { if $0 == nil { blinks += 1 } }
-        let arrived = model.root.arrived
+        // Shown for its failure, a frame or so after failing.
+        try await until("its failure is shown") { model.root.arrived }
         try await Task.sleep(for: .milliseconds(5_000))
         XCTAssertEqual(blinks, 0)
-        XCTAssertEqual(model.root.arrived, arrived)
+        XCTAssertTrue(model.root.arrived)
         watch.cancel()
         try site.start()
         try await until("both came back, nobody pressing") {

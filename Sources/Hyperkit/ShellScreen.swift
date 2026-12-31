@@ -155,6 +155,13 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
     @Published public private(set) var arrived = false
     private var arrival: Task<Void, Never>?
 
+    /// Its first page has been waited for by whoever shows it.
+    func markArrived() {
+        arrival?.cancel()
+        arrival = nil
+        if !arrived { arrived = true }
+    }
+
     /// Waits for the first page, once: for as long as nothing has come
     /// (there is nothing to show; a failure or a load given up ends the
     /// wait), then for the page to draw, no longer than
