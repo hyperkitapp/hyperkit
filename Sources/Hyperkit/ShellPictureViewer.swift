@@ -370,12 +370,26 @@ final class ShellPictureViewer: UIViewController, UIScrollViewDelegate, UIGestur
         return true
     }
 
-    /// The viewer goes, and the page's own link or button is clicked.
+    /// The viewer goes, and then the page's own link or button is clicked.
+    /// It fades where it stands: what the press leads to is not the place
+    /// the picture came from, so nothing flies back there. The click waits
+    /// for the viewer to be gone, so the page does its work (a new layout, a
+    /// picture to decode) with nothing moving over it: clicked as the
+    /// viewer went, both stuttered (0.47.0).
     private func act(_ action: ShellPreview.Action) {
         guard !closing else { return }
+        closing = true
         let done = onAction
-        dismissing(velocity: 0)
-        done?(action)
+        ended()
+        growing?.layer.removeAllAnimations()
+        growing?.removeFromSuperview()
+        growing = nil
+        UIView.animate(withDuration: 0.18, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
+            self.view.alpha = 0
+        } completion: { _ in
+            guard let under = self.presentingViewController else { done?(action); return }
+            under.dismiss(animated: false) { done?(action) }
+        }
     }
 
     @objc private func zoom(_ tap: UITapGestureRecognizer) {

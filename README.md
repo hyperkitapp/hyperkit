@@ -44,7 +44,7 @@ so what one says the other says.
 ## Install
 
 ```swift
-.package(url: "https://github.com/hyperkitapp/hyperkit", from: "0.48.0")
+.package(url: "https://github.com/hyperkitapp/hyperkit", from: "0.48.1")
 ```
 
 ## The app

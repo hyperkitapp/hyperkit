@@ -6,6 +6,11 @@ long version. A release sets the same version in `elixir/mix.exs` and
 
 ## 0.48
 
+- **0.48.1** A press on what a picture's page offers (`data-shell-actions`)
+  fades the viewer where it stands and clicks the page's element once it is
+  gone. It flew the picture back to its place and clicked at once, and the
+  page's change under the flight stuttered on a phone. Nothing on the wire
+  changes.
 - **0.48.0** Notifications nobody on the way can read. In an app that names a
   keychain group for them, `window.shellNotifications` asks the person and
   gives the page's server where to send and a key of this device's own; what

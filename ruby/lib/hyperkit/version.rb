@@ -1,5 +1,5 @@
 module Hyperkit
   # The same version as the Swift package and the Elixir one: one release tag
   # for all three. CI fails when they differ.
-  VERSION = "0.48.0"
+  VERSION = "0.48.1"
 end
