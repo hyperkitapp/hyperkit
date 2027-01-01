@@ -22,6 +22,9 @@ enum ShellWalk {
         case item(String)
         /// Open a tab, by its `data-shell-tab`.
         case tab(String)
+        /// Pull in the list to the left (a phone) and press its link to this
+        /// path; says how long the page took to take the screen.
+        case pick(String)
         case back
         case wait(Double)
         /// Size the window (a Mac).
@@ -48,6 +51,7 @@ enum ShellWalk {
             case ("tap", false): return .tap(value)
             case ("item", false): return .item(value)
             case ("tab", false): return .tab(value)
+            case ("pick", false): return .pick(value)
             case ("shot", false): return .shot(value)
             case ("back", true): return .back
             case ("report", true): return .report
@@ -131,6 +135,16 @@ enum ShellWalker {
             guard await become({ model.lineageTabs.contains { $0.id == id } }) else { return say("no such tab: \(id)") }
             model.activateTab(id)
             await arrive(model)
+        case .pick(let path):
+            let lane = model.visible.id
+            model.openDrawer(lane)
+            guard model.drawerLaneID == lane, let list = model.visible.drawer else { return say("no list to the left") }
+            guard await become({ list.settled }) else { return say("the list never settled") }
+            try? await Task.sleep(for: .seconds(1))
+            let was = model.visible.root, began = ContinuousClock.now
+            guard await press(path, in: list.webView) else { return say("not in the list: \(path)") }
+            for _ in 0..<1_000 where model.visible.root === was { try? await Task.sleep(for: .milliseconds(5)) }
+            say("picked \(path) in \(Int((ContinuousClock.now - began) / .milliseconds(1))) ms")
         case .back: _ = model.dismissTop()
         case .wait(let seconds): try? await Task.sleep(for: .seconds(seconds))
         case .size(let width, let height): size(width, height)
@@ -192,7 +206,7 @@ enum ShellWalker {
           var all = Array.prototype.slice.call(document.querySelectorAll("a, button, [role=button], summary, img[id]"));
           var seen = all.filter(function(e) { return e.getClientRects().length > 0; });
           var hit = seen.find(function(e) {
-            return "#" + e.id === want || e.textContent.trim() === want || e.getAttribute("aria-label") === want;
+            return "#" + e.id === want || e.textContent.trim() === want || e.getAttribute("href") === want || e.getAttribute("aria-label") === want;
           });
           if (hit) { hit.click(); }
           return !!hit;

@@ -1206,6 +1206,15 @@ drawn and current the moment they do:
   to its address swaps it in instead of loading it. The oldest is let go
   past `ShellStackModel.keptLimit` (five), and all of them when the system says
   memory is short.
+- A spare, on a phone with a list to the left (from 0.50.0). One more screen
+  is loaded on the list's own address, out of sight. A page picked in the list
+  for the first time is gone to from there as a live link would (a click on a
+  link marked `data-phx-link="redirect"`), over the connection the spare has,
+  and another spare is made. So the list's page is open twice, and a live
+  navigation from it to any of its rows should work. Where that is not
+  possible the click loads the page as a document. A page not reached within
+  two seconds is loaded by a new screen. There is none when the system says
+  memory is short, and a browser has none.
 - A root on its way. A page the tab has not shown loads off screen, in the
   frame of the root it will replace, while that root (and the list, on a
   phone) stays in view. It takes the root's place once it has drawn: its

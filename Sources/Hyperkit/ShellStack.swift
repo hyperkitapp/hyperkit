@@ -318,7 +318,7 @@ public final class ShellStackModel: ObservableObject {
 
     /// One pending prewarmed screen (finger-down started its load); consumed
     /// by the matching push, replaced by the next prewarm, dropped on use.
-    private(set) var prewarmed: (url: URL, screen: ShellScreen)?
+    private(set) var prewarmed: (url: URL, screen: ShellScreen, sentFromList: Bool)?
 
     /// The screen a held link is previewing (`ShellScreen.peek`): taken by
     /// the presentation that opens it, stopped when the person lets go.
@@ -404,6 +404,61 @@ public final class ShellStackModel: ObservableObject {
 
     /// The screen a finger-down began loading for a URL about to be
     /// presented, if there is one: it is shown now.
+    // MARK: - A spare screen
+
+    /// A phone's list leads anywhere, and a page picked there for the first
+    /// time was made from nothing while the person waited. One screen is kept
+    /// loaded and connected on the list's own address, out of sight: the page
+    /// picked is gone to from there, as a live link would.
+    private(set) var spare: ShellScreen?
+    private var sparing: Task<Void, Never>?
+    /// None is made after the system said memory is short, until the list is
+    /// opened again.
+    private var sparesAllowed = true
+
+    /// How long after a screen has settled the next spare is made, so it
+    /// takes nothing from the page being looked at.
+    static var spareDelay: Duration = .milliseconds(300)
+    /// How long a spare may take to reach the page picked before a new
+    /// screen loads it instead.
+    static var spareLimit: Duration = .seconds(2)
+
+    /// Makes the spare once the list stands beside a page that has arrived.
+    private func keepSpare() {
+        guard sparesAllowed, spare == nil, sparing == nil, !wideLayout, !stopped else { return }
+        sparing = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.spareDelay)
+            guard let self, !Task.isCancelled else { return }
+            self.sparing = nil
+            guard self.spare == nil, !self.wideLayout, !self.stopped,
+                  let lane = self.lanes.first(where: { $0.id == self.visibleLaneID }),
+                  lane.root.arrived, lane.root.loadFailure == nil,
+                  let drawer = lane.drawer, drawer.settled, let url = drawer.address else { return }
+            let screen = self.makeScreen()
+            screen.offstage = true
+            self.spare = screen
+            screen.load(url)
+            #if os(iOS)
+            screen.warmAttach(like: lane.root)
+            #endif
+        }
+    }
+
+    private func releaseSpare() {
+        sparing?.cancel()
+        sparing = nil
+        spare?.stop()
+        spare = nil
+    }
+
+    /// The spare, on its way to a page; nil when there is none ready.
+    private func takeSpare(for url: URL) -> ShellScreen? {
+        guard let screen = spare, screen.canSetOut, !Self.sameAddress(screen.address, url) else { return nil }
+        spare = nil
+        screen.setOut(for: url)
+        return screen
+    }
+
     private func takePrewarmed(_ url: URL) -> ShellScreen? {
         guard let pending = prewarmed, Self.sameAddress(pending.url, url) else { return nil }
         prewarmed = nil
@@ -647,6 +702,8 @@ public final class ShellStackModel: ObservableObject {
         pathMonitor?.cancel()
         pathMonitor = nil
         let screens = everyScreen
+        sparing?.cancel()
+        spare = nil
         warm = []
         prewarmed = nil
         peeked = nil
@@ -685,7 +742,7 @@ public final class ShellStackModel: ObservableObject {
     }() {
         didSet {
             broadcastChromeInset()
-            if wideLayout != oldValue { dropPanes() }
+            if wideLayout != oldValue { dropPanes(); releaseSpare() }
         }
     }
 
@@ -885,6 +942,8 @@ public final class ShellStackModel: ObservableObject {
     public func openDrawer(_ laneID: UUID) {
         guard laneID == visibleLaneID, visible.path.isEmpty, let drawer = prepareDrawer(laneID) else { return }
         drawer.setSuspended(false)
+        sparesAllowed = true
+        keepSpare()
         // The page being covered gives up the keyboard: it would otherwise
         // stand over the drawer, typing into a page that is out of reach.
         #if os(iOS)
@@ -1314,25 +1373,41 @@ public final class ShellStackModel: ObservableObject {
             // Loading since the finger came down on the drawer's row. Left
             // aside, it was a second, hidden copy of the page.
             next = pending
+        } else if let ready = takeSpare(for: url) {
+            ready.offstage = false
+            next = ready
         } else {
-            next = makeScreen()
-            next.load(url)
-            #if os(iOS)
-            next.warmAttach(like: lanes[i].root)
-            #endif
+            next = loadedScreen(url, like: lanes[i].root)
         }
         lanes[i].arriving = next
         Task { @MainActor [weak self, weak next] in
-            await next?.drawn(within: Self.arrivalLimit)
-            guard let self, let next, let i = self.laneIndex(laneID),
-                  self.lanes[i].arriving === next else { return }
+            await next?.drawn(within: next?.leaving == nil ? Self.arrivalLimit : Self.spareLimit)
+            guard let self, let sent = next, let i = self.laneIndex(laneID),
+                  self.lanes[i].arriving === sent else { return }
+            var next = sent
+            if sent.leaving != nil, sent.loadFailure == nil {
+                // It never got there: the page is loaded as any other, and
+                // shown on its way.
+                sent.stop()
+                next = self.loadedScreen(url, like: self.lanes[i].root)
+            }
             self.lanes[i].arriving = nil
             // It was waited for here. Its own wait runs beside this one and
             // can end some frames later: the lane was blank for those.
             next.markArrived()
             self.setRoot(next, in: i)
             then()
+            self.keepSpare()
         }
+    }
+
+    private func loadedScreen(_ url: URL, like root: ShellScreen) -> ShellScreen {
+        let screen = makeScreen()
+        screen.load(url)
+        #if os(iOS)
+        screen.warmAttach(like: root)
+        #endif
+        return screen
     }
 
     private func setRoot(_ next: ShellScreen, in i: Int) {
@@ -1377,6 +1452,8 @@ public final class ShellStackModel: ObservableObject {
 
     /// Let go of every kept root (memory is short). The roots in view stay.
     public func releaseKept() {
+        releaseSpare()
+        sparesAllowed = false
         for i in lanes.indices {
             for screen in lanes[i].kept { screen.stop() }
             lanes[i].kept = []
@@ -2141,7 +2218,7 @@ public final class ShellStackModel: ObservableObject {
     /// of time.
     private var everyScreen: [ShellScreen] {
         allScreens + lanes.compactMap(\.drawer) + lanes.compactMap(\.inspector) + lanes.flatMap(\.kept) + lanes.compactMap(\.arriving)
-            + [prewarmed?.screen, peeked?.screen].compactMap { $0 } + warm.map(\.screen)
+            + [prewarmed?.screen, peeked?.screen, spare].compactMap { $0 } + warm.map(\.screen)
     }
 
     /// The app going to the background and coming back. A phone suspends
@@ -2156,6 +2233,7 @@ public final class ShellStackModel: ObservableObject {
         // must be current when shown.
         let offscreen = warm.map(\.screen).filter(isIdleWarm) + lanes.flatMap(\.kept) + lanes.compactMap(\.arriving) + lanes.compactMap(\.drawer)
             + lanes.compactMap(\.inspector)
+            + [prewarmed?.screen, spare].compactMap { $0 }
         // Dictation goes on in the background: the app is put away, not
         // the screen (protocol: "Dictation").
         for screen in allScreens + offscreen { screen.setSuspended(suspended, wholeApp: true) }
@@ -2204,7 +2282,7 @@ public final class ShellStackModel: ObservableObject {
             guard let self else { return }
             // A warm screen off screen keeps its state for when it shows
             // and says nothing to the stack.
-            if self.isIdleWarm(s) || self.isKept(s) { return }
+            if self.isIdleWarm(s) || self.isKept(s) || self.spare === s { return }
             // So does one that is only a preview of where a link goes.
             if self.peeked?.screen === s { return }
             switch event {
@@ -2215,6 +2293,22 @@ public final class ShellStackModel: ObservableObject {
                 // review, 2026-10-06: a touch opened a browser, or ran an
                 // interceptor, with no click).
                 guard self.prewarmed?.url != url, case .allow = self.decide(url) else { return }
+                // From the list: the spare sets out as the finger comes down,
+                // and one already out (a finger that only scrolled) goes on
+                // to the row now under it.
+                if let id = self.drawerLane(of: s), let lane = self.lanes.first(where: { $0.id == id }) {
+                    if Self.sameAddress(lane.root.address, url)
+                        || lane.kept.contains(where: { Self.sameAddress($0.address, url) }) { return }
+                    if let pending = self.prewarmed, pending.sentFromList {
+                        pending.screen.setOut(for: url)
+                        self.prewarmed = (url, pending.screen, true)
+                        return
+                    }
+                    if let ready = self.takeSpare(for: url) {
+                        self.prewarmed = (url, ready, true)
+                        return
+                    }
+                }
                 let warm = self.makeScreen()
                 // Not shown until the tap: its page keeps to itself till
                 // then (`ShellScreen.offstage`).
@@ -2223,7 +2317,7 @@ public final class ShellStackModel: ObservableObject {
                 #if os(iOS)
                 warm.warmAttach()
                 #endif
-                self.prewarmed = (url, warm)
+                self.prewarmed = (url, warm, false)
 
             case .action(let name, let params):
                 self.handleAction(name, params: params, origin: self.origin)
@@ -2268,6 +2362,7 @@ public final class ShellStackModel: ObservableObject {
                     _ = self.prepareDrawer(lane.id)
                 }
                 self.tellPanes(after: s)
+                if self.drawerLane(of: s) != nil { self.keepSpare() }
                 self.remember(state, of: s)
                 // The window's colour at launch is a main page's, never a pane's.
                 if s.pane == nil { self.rememberThemeColors(state.themeColors) }

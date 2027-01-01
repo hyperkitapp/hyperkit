@@ -3720,9 +3720,9 @@ final class ExtensionTests: XCTestCase {
     func testAWalkIsReadInOrderAndStaysOnTheOrigin() {
         var unknown: [String] = []
         let steps = ShellWalk.steps(
-            "open:/threads?a=1:2; wait:1.5; tap: New thread ;item:more;tab:tools;back; size:1280x820; appearance:dark; shot:/tmp/a.png; report; fly:up; wait:soon; tap:",
+            "open:/threads?a=1:2; wait:1.5; tap: New thread ;item:more;tab:tools;pick:/threads/9;back; size:1280x820; appearance:dark; shot:/tmp/a.png; report; fly:up; wait:soon; tap:",
             unknown: { unknown.append($0) })
-        XCTAssertEqual(steps, [.open("/threads?a=1:2"), .wait(1.5), .tap("New thread"), .item("more"), .tab("tools"), .back,
+        XCTAssertEqual(steps, [.open("/threads?a=1:2"), .wait(1.5), .tap("New thread"), .item("more"), .tab("tools"), .pick("/threads/9"), .back,
                                .size(1280, 820), .appearance(dark: true), .shot("/tmp/a.png"), .report])
         XCTAssertEqual(unknown, ["fly:up", "wait:soon", "tap:"], "what it does not know is said, and passed over")
         let origin = URL(string: "https://x.test")!

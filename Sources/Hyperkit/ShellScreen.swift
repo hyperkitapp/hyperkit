@@ -123,7 +123,7 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
         // A page that has failed has its failure to show, now.
         while !Task.isCancelled, clock.now < end, quiet < 3, loadFailure == nil {
             quiet = settled ? quiet + 1 : 0
-            if state == nil || documentPending { reported = nil } else if reported == nil { reported = clock.now }
+            if state == nil || documentPending || leaving != nil { reported = nil } else if reported == nil { reported = clock.now }
             if let reported, clock.now >= reported + ShellStackModel.connectionLimit { return }
             // A frame's time, kept: what is waited on is `settled` holding
             // for three frames running, and no one signal says that; `limit`
@@ -136,7 +136,24 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
     /// reported, its connection is quiet, and what a round trip changed has
     /// been reported too (`stateOwed`). Subresources can still be loading.
     var settled: Bool {
-        state != nil && !documentPending && !pageLoading && !stateOwed && loadFailure == nil
+        state != nil && leaving == nil && !documentPending && !pageLoading && !stateOwed && loadFailure == nil
+    }
+
+    /// The page a spare screen stood on when it was sent to the one picked
+    /// (`setOut`), until that one has reported. What it says till then
+    /// is of the old one.
+    private(set) var leaving: String?
+
+    /// Connected and still: it can go to a page over the connection it has.
+    var canSetOut: Bool { settled && !reconnecting }
+
+    /// Goes to a page from the one it was kept ready on, before anybody has
+    /// seen it: one round trip, where a new screen makes a connection, a
+    /// document, its scripts and a live connection first.
+    func setOut(for url: URL) {
+        guard leaving != nil || state?.url != url.absoluteString else { return }
+        leaving = leaving ?? state?.url
+        go(url)
     }
 
     /// A round trip has stopped and the page has not yet said what it
@@ -616,7 +633,7 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
 
     /// The page this screen shows: its document's URL once it has
     /// reported, else the one it was asked to load.
-    var address: URL? { state.flatMap { URL(string: $0.url) } ?? requestedURL }
+    var address: URL? { (leaving == nil ? state.flatMap { URL(string: $0.url) } : nil) ?? requestedURL }
 
     /// The popover this screen's bar's title opened, drawn under the title.
     @Published public internal(set) var titlePopover: ShellScreen?
@@ -1120,6 +1137,9 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
         if navigating { navigating = false }
         stateOwed = false
         documentStands = true
+        // Only the page asked for: a spare sent on to another row may still
+        // report the one before.
+        if leaving != nil, let asked = requestedURL, ShellStackModel.sameAddress(URL(string: state.url), asked) { leaving = nil }
         if committedSinceLoad, self.state == nil {
             loadWatchdog?.cancel()
             if reportTimedOut, loadFailure == .timedOut { loadFailure = nil }

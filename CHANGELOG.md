@@ -4,6 +4,15 @@ Each release is a git tag. Newest first. The commit a tag points at has the
 long version. A release sets the same version in `elixir/mix.exs` and
 `elixir/package.json`; CI fails when they differ.
 
+## 0.50
+
+- **0.50.0** A page picked in a phone's list for the first time opens about as
+  fast as one opened before. A spare screen is kept connected on the list's
+  address, and goes to the page picked over that connection, where a new
+  screen made a connection, a document and its scripts first. The walk has
+  `pick:/path`, which opens the list and presses a row. Nothing on the wire
+  changes.
+
 ## 0.49
 
 - **0.49.1** A page picked in a phone's list slides in with no blank before
