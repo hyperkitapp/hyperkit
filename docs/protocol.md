@@ -490,7 +490,8 @@ those builds.
 As with a link that says `push`, the app starts loading a deeper link as the
 finger comes down, so the screen that slides in has something to show; a
 build of 0.38.3 or earlier gave that head start only to a link that says
-`push`. A browser does neither.
+`push`. From 0.51.0 a link that says `sheet` or `popover` gets it too. A
+browser does neither.
 
 **A file to keep.** A same-origin link that says `download` is fetched by
 the app with the page's own session and handed to the system: the share
@@ -1206,15 +1207,22 @@ drawn and current the moment they do:
   to its address swaps it in instead of loading it. The oldest is let go
   past `ShellStackModel.keptLimit` (five), and all of them when the system says
   memory is short.
-- A spare, on a phone with a list to the left (from 0.50.0). One more screen
-  is loaded on the list's own address, out of sight. A page picked in the list
-  for the first time is gone to from there as a live link would (a click on a
-  link marked `data-phx-link="redirect"`), over the connection the spare has,
-  and another spare is made. So the list's page is open twice, and a live
-  navigation from it to any of its rows should work. Where that is not
-  possible the click loads the page as a document. A page not reached within
-  two seconds is loaded by a new screen. There is none when the system says
-  memory is short, and a browser has none.
+- A spare, for a page with a list to the left (from 0.50.0). One more screen
+  is loaded on the list's own address, out of sight. From 0.51.0 every page
+  opened for the first time is gone to from there, not only one picked in a
+  phone's list: a page picked, pushed, or opened as a sheet or a popover, on a
+  phone, an iPad and a Mac whose page declares a list. It goes as a live link
+  would (a click on a link marked `data-phx-link="redirect"`), over the
+  connection the spare has, and another spare is made. So the list's page is
+  open twice, and a live navigation from it to any page of the app should
+  work. Where that is not possible the click loads the page as a document. A
+  page not reached within two seconds is loaded. A live navigation brings no
+  `<head>`, so a page opened as a sheet or a popover should say it is one in
+  its markup (`data-shell-present`): one that says nothing is loaded again as
+  a document, a second wait. A page is also shown only once every view nested
+  in it has connected, one more round trip: mark one the page can show
+  without as sticky. There is no spare when the system says memory is short,
+  until the list is opened or the app comes back, and a browser has none.
 - A root on its way. A page the tab has not shown loads off screen, in the
   frame of the root it will replace, while that root (and the list, on a
   phone) stays in view. It takes the root's place once it has drawn: its

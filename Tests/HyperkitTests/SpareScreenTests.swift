@@ -26,14 +26,17 @@ final class SpareScreenTests: XCTestCase {
                     self.asked[path, default: 0] += 1
                     let page = """
                     <!doctype html><html><body><header data-shell-chrome="header"><h1 data-shell-title>\(path)</h1></header>
-                    <aside data-shell-sidebar data-shell-drawer="/list"></aside><main>\(path)</main><script>
+                    <div id="p" data-shell-present="\(path.contains("sheet") || path == "/head" ? "sheet" : path.contains("popover") ? "popover" : "")"></div><main>\(path)</main><script>
                     const say = (on, kind) => dispatchEvent(new CustomEvent("phx:page-loading-" + (on ? "start" : "stop"), {detail: {kind}}));
                     addEventListener("click", e => {
                       const a = e.target.closest("a[data-phx-link=redirect]"); if (!a) return;
                       e.preventDefault(); say(true, "redirect");
-                      const to = new URL(a.href).pathname; if (to === "/stuck") return;
-                      setTimeout(() => { history.pushState({}, "", to);
-                        document.querySelector("h1").textContent = document.querySelector("main").textContent = to; say(false, "redirect") }, 60) })
+                      let to = new URL(a.href).pathname; if (to === "/moved") to = "/elsewhere"; if (to === "/stuck") return;
+                      // As LiveView does: it says it has stopped, then puts the page in.
+                      setTimeout(() => { document.querySelector("h1").textContent = document.querySelector("main").textContent = "";
+                        document.querySelector("#p").dataset.shellPresent = ""; history.pushState({}, "", to); say(false, "redirect");
+                        document.querySelector("h1").textContent = document.querySelector("main").textContent = to;
+                        document.querySelector("#p").dataset.shellPresent = to.includes("sheet") ? "sheet" : to.includes("popover") ? "popover" : "" }, 60) })
                     </script></body></html>
                     """
                     let answer = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: \(page.utf8.count)\r\nConnection: close\r\n\r\n\(page)"
@@ -104,6 +107,7 @@ final class SpareScreenTests: XCTestCase {
             try await pick(path)
             XCTAssertTrue(model.root === spare)
             XCTAssertEqual(at(model.root), path, "shown only once it is the page picked")
+            XCTAssertEqual(model.root.state?.header?.title, path, "and said whole, never the empty page before it")
             let words = try await words()
             XCTAssertEqual(words, path)
             XCTAssertEqual(site.count(path), 0)
@@ -114,6 +118,70 @@ final class SpareScreenTests: XCTestCase {
         let first = model.lanes[0].kept.last
         try await pick("/one")
         XCTAssertTrue(model.root === first)
+    }
+
+    /// The rule every way in is held to: what a person asked for is on its way
+    /// on screen at once, its page comes in about a round trip (60 ms here; a
+    /// document takes 300), and the page the spare waited on is never seen.
+    func testEveryWayInAnswersAtOnceAndBringsItsPageInARoundTrip() async throws {
+        for wide in [false, true] {
+            model.wideLayout = wide
+            if wide { model.lanes[0].drawer = drawer }
+            for how in [ShellPresentation.push, .sheet, .popover] {
+                let path = "/\(how.rawValue)\(wide)"
+                try await until("a spare for \(path)") { self.model.spare?.canSetOut == true }
+                let from = model.visible.path.last ?? model.root, began = ContinuousClock.now
+                from.onEvent?(from, .navigate(url(path), how, nil))
+                // In the same turn of the run loop: nothing was waited for.
+                let shown = try XCTUnwrap(how == .push ? model.visible.path.last : how == .sheet ? model.sheet : model.popover)
+                XCTAssertNil(shown.state, "a new screen, its page on its way")
+                XCTAssertNotNil(shown.leaving, "the old page is out of sight")
+                try await until("came") { shown.state != nil }
+                let took = ContinuousClock.now - began
+                XCTAssertEqual(at(shown), path)
+                XCTAssertNil(shown.leaving)
+                XCTAssertEqual(site.count(path), 0, "no document: \(path), \(shown.webView.url?.path ?? "-")")
+                XCTAssertLessThan(took, .milliseconds(250), path)
+                XCTAssertEqual(shown.chromeInset, how == .push ? model.chromeInset : 0)
+                model.dismissTop()
+            }
+        }
+    }
+
+    /// Some pages say they are a sheet only in the document they are served in.
+    func testASheetThatDoesNotSaySoIsAskedForAsADocument() async throws {
+        for early in [false, true] {
+            try await until("a spare") { self.model.spare?.canSetOut == true }
+            let had = site.count("/head")
+            if early {
+                model.root.onEvent?(model.root, .prewarm(url("/head")))
+                try await until("come") { self.model.prewarmed?.screen.state != nil }
+            }
+            model.root.onEvent?(model.root, .navigate(url("/head"), .sheet, nil))
+            let sheet = try XCTUnwrap(model.sheet)
+            try await until("said") { sheet.state?.present == "sheet" }
+            XCTAssertTrue(model.sheet === sheet, "it is no landing")
+            XCTAssertEqual(site.count("/head"), had + 1)
+            XCTAssertEqual(at(model.root), "/")
+            model.dismissTop()
+        }
+    }
+
+    /// A page that takes its time does not hold the screen still.
+    func testARowPickedMovesTheScreenThoughItsPageIsSlow() async throws {
+        let was = model.root, began = ContinuousClock.now
+        drawer.onEvent?(drawer, .navigate(url("/stuck"), .push, nil))
+        try await until("moved") { self.model.root !== was }
+        XCTAssertLessThan(ContinuousClock.now - began, .milliseconds(450))
+        XCTAssertNil(model.root.state)
+        XCTAssertNotNil(model.root.leaving, "the old page is out of sight")
+    }
+
+    /// Where the server takes it is where it is.
+    func testAPageSentElsewhereIsThatPage() async throws {
+        try await pick("/moved")
+        XCTAssertEqual(at(model.root), "/elsewhere")
+        XCTAssertEqual(site.count("/moved"), 0)
     }
 
     func testAFingerThatScrollsOverRowsEndsOnTheOneTapped() async throws {
@@ -138,11 +206,14 @@ final class SpareScreenTests: XCTestCase {
         XCTAssertEqual(site.count("/stuck"), 1)
     }
 
-    func testShortOfMemoryThereIsNoneUntilTheListIsOpened() async throws {
+    func testShortOfMemoryThereIsNoneUntilTheListIsOpenedOrTheAppComesBack() async throws {
         model.releaseKept()
         XCTAssertNil(model.spare)
         drawer.receive(["kind": "state", "url": url("/list").absoluteString, "values": [:], "tabs": [], "height": 10])
         try await Task.sleep(for: .milliseconds(300))
         XCTAssertNil(model.spare)
+        model.setSuspended(true)
+        model.setSuspended(false)
+        try await until("one again") { self.model.spare != nil }
     }
 }

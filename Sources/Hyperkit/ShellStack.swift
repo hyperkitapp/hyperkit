@@ -318,7 +318,7 @@ public final class ShellStackModel: ObservableObject {
 
     /// One pending prewarmed screen (finger-down started its load); consumed
     /// by the matching push, replaced by the next prewarm, dropped on use.
-    private(set) var prewarmed: (url: URL, screen: ShellScreen, sentFromList: Bool)?
+    private(set) var prewarmed: (url: URL, screen: ShellScreen, live: Bool)?
 
     /// The screen a held link is previewing (`ShellScreen.peek`): taken by
     /// the presentation that opens it, stopped when the person lets go.
@@ -402,14 +402,13 @@ public final class ShellStackModel: ObservableObject {
         return entry.screen
     }
 
-    /// The screen a finger-down began loading for a URL about to be
-    /// presented, if there is one: it is shown now.
     // MARK: - A spare screen
 
-    /// A phone's list leads anywhere, and a page picked there for the first
-    /// time was made from nothing while the person waited. One screen is kept
-    /// loaded and connected on the list's own address, out of sight: the page
-    /// picked is gone to from there, as a live link would.
+    /// A page opened for the first time was made from nothing while the
+    /// person waited: a connection, a document, its scripts, a live
+    /// connection. One screen is kept loaded and connected on the list's own
+    /// address, out of sight, and whatever opens next (a row, a deeper page, a
+    /// sheet, a popover) is gone to from there, as a live link would.
     private(set) var spare: ShellScreen?
     private var sparing: Task<Void, Never>?
     /// None is made after the system said memory is short, until the list is
@@ -425,12 +424,12 @@ public final class ShellStackModel: ObservableObject {
 
     /// Makes the spare once the list stands beside a page that has arrived.
     private func keepSpare() {
-        guard sparesAllowed, spare == nil, sparing == nil, !wideLayout, !stopped else { return }
+        guard sparesAllowed, spare == nil, sparing == nil, kind == .main, !stopped else { return }
         sparing = Task { @MainActor [weak self] in
             try? await Task.sleep(for: Self.spareDelay)
             guard let self, !Task.isCancelled else { return }
             self.sparing = nil
-            guard self.spare == nil, !self.wideLayout, !self.stopped,
+            guard self.spare == nil, !self.stopped,
                   let lane = self.lanes.first(where: { $0.id == self.visibleLaneID }),
                   lane.root.arrived, lane.root.loadFailure == nil,
                   let drawer = lane.drawer, drawer.settled, let url = drawer.address else { return }
@@ -459,11 +458,43 @@ public final class ShellStackModel: ObservableObject {
         return screen
     }
 
+    /// The screen a finger-down sent out for a URL about to be presented,
+    /// if there is one: it is shown now.
     private func takePrewarmed(_ url: URL) -> ShellScreen? {
-        guard let pending = prewarmed, Self.sameAddress(pending.url, url) else { return nil }
+        guard let pending = prewarmed, pending.live || Self.sameAddress(pending.url, url) else { return nil }
         prewarmed = nil
-        pending.screen.offstage = false
+        // Another link than the one the finger came down on: on to it.
+        if pending.live { pending.screen.setOut(for: url) }
         return pending.screen
+    }
+
+    /// The one way a screen is made for a page a person asked for: the one
+    /// its link was previewed in, the one the finger sent out, the spare, or a
+    /// new one. A sheet or a popover covers the bar, and pads by nothing.
+    private func screen(for url: URL, as present: ShellPresentation = .push, like other: ShellScreen? = nil) -> ShellScreen {
+        let screen = takePeeked(url) ?? takePrewarmed(url) ?? takeSpare(for: url) ?? {
+            let new = makeScreen()
+            new.load(url)
+            return new
+        }()
+        let over = present == .sheet || present == .popover
+        if over { screen.expectDeclared() }
+        let inset = over ? 0 : chromeInset
+        if screen.chromeInset != inset {
+            screen.chromeInset = inset
+            if screen.acked { screen.setChromeInset(inset) }
+        }
+        screen.offstage = false
+        #if os(iOS)
+        // Painted during its slide, not after it (warmAttach doc).
+        screen.warmAttach(like: other)
+        #endif
+        // The next one, once this one has come.
+        Task { @MainActor [weak self, weak screen] in
+            await screen?.drawn(within: Self.arrivalLimit)
+            self?.keepSpare()
+        }
+        return screen
     }
 
     /// The keyboard displaces the glass bar (every chat app's rule): while
@@ -1337,6 +1368,11 @@ public final class ShellStackModel: ObservableObject {
     /// `arrivalLimit`, every time.
     public static var connectionLimit: Duration = .milliseconds(100)
 
+    /// How long a row picked in the list waits for its page before the
+    /// screen moves anyway. A page that comes within it slides in whole; past
+    /// it a person reads the stillness as a tap that missed.
+    public static var pickLimit: Duration = .milliseconds(250)
+
     /// How long a covered screen stays connected before it lets go of its
     /// connection (`ShellScreen.setSuspended`).
     public static var coveredLimit: Duration = .seconds(30)
@@ -1366,48 +1402,19 @@ public final class ShellStackModel: ObservableObject {
             then()
             return
         }
-        let next: ShellScreen
-        if let seen = takePeeked(url) {
-            next = seen // previewed: already loading, at the window's size
-        } else if let pending = takePrewarmed(url) {
-            // Loading since the finger came down on the drawer's row. Left
-            // aside, it was a second, hidden copy of the page.
-            next = pending
-        } else if let ready = takeSpare(for: url) {
-            ready.offstage = false
-            next = ready
-        } else {
-            next = loadedScreen(url, like: lanes[i].root)
-        }
+        let next = screen(for: url, like: lanes[i].root)
         lanes[i].arriving = next
         Task { @MainActor [weak self, weak next] in
-            await next?.drawn(within: next?.leaving == nil ? Self.arrivalLimit : Self.spareLimit)
-            guard let self, let sent = next, let i = self.laneIndex(laneID),
-                  self.lanes[i].arriving === sent else { return }
-            var next = sent
-            if sent.leaving != nil, sent.loadFailure == nil {
-                // It never got there: the page is loaded as any other, and
-                // shown on its way.
-                sent.stop()
-                next = self.loadedScreen(url, like: self.lanes[i].root)
-            }
+            await next?.drawn(within: Self.pickLimit)
+            guard let self, let next, let i = self.laneIndex(laneID),
+                  self.lanes[i].arriving === next else { return }
             self.lanes[i].arriving = nil
             // It was waited for here. Its own wait runs beside this one and
             // can end some frames later: the lane was blank for those.
             next.markArrived()
             self.setRoot(next, in: i)
             then()
-            self.keepSpare()
         }
-    }
-
-    private func loadedScreen(_ url: URL, like root: ShellScreen) -> ShellScreen {
-        let screen = makeScreen()
-        screen.load(url)
-        #if os(iOS)
-        screen.warmAttach(like: root)
-        #endif
-        return screen
     }
 
     private func setRoot(_ next: ShellScreen, in i: Int) {
@@ -1993,53 +2000,20 @@ public final class ShellStackModel: ObservableObject {
                 lane.setSuspended(true)
                 if let i = laneIndex(visibleLaneID) { lanes[i].path.append(parent) }
             }
-            let screen: ShellScreen
-            if let seen = takePeeked(url) {
-                screen = seen // the preview becomes the screen
-            } else if let pending = takePrewarmed(url) {
-                screen = pending // already loading since finger-down
-            } else {
-                screen = makeScreen()
-                screen.load(url)
-            }
-            #if os(iOS)
-            // Paint DURING the slide, not after it (warmAttach doc).
-            screen.warmAttach()
-            #endif
+            let screen = self.screen(for: url)
             // Fully covered → drop its socket (design doc §5). Partial covers
             // (sheet/popover) stay live — that's the PubSub payoff.
             (visible.path.last ?? visible.root).setSuspended(true)
             if let i = laneIndex(visibleLaneID) { lanes[i].path.append(screen) }
         case .sheet:
-            let screen: ShellScreen
-            if let seen = takePeeked(url) {
-                screen = seen // the preview becomes the sheet
-            } else if let ready = takeWarm(url, .sheet) {
-                screen = ready // loaded and connected ahead of time
-            } else {
-                screen = makeScreen()
-                screen.chromeInset = 0 // over the bar, not under it
-                screen.load(url)
-                #if os(iOS)
-                screen.warmAttach() // sheets paint during their slide-up too
-                #endif
-            }
+            let screen = takeWarm(url, .sheet) ?? self.screen(for: url, as: .sheet)
             sheetPresenter = visible.path.last ?? visible.root
             sheet = screen
             // The stack redraws when the sheet's document comes and goes
             // (`sheetConcealed` reads the screen's own flag).
             sheetPending = screen.$documentPending.dropFirst().sink { [weak self] _ in self?.objectWillChange.send() }
         case .popover:
-            let screen: ShellScreen
-            if let seen = takePeeked(url) {
-                screen = seen
-            } else if let ready = takeWarm(url, .popover) {
-                screen = ready
-            } else {
-                screen = makeScreen()
-                screen.chromeInset = 0
-                screen.load(url)
-            }
+            let screen = takeWarm(url, .popover) ?? self.screen(for: url, as: .popover)
             if leavingPopover === screen { leavingPopover = nil }
             popover = screen
             popoverPresenter = sheet ?? visible.path.last ?? visible.root
@@ -2237,6 +2211,12 @@ public final class ShellStackModel: ObservableObject {
         // Dictation goes on in the background: the app is put away, not
         // the screen (protocol: "Dictation").
         for screen in allScreens + offscreen { screen.setSuspended(suspended, wholeApp: true) }
+        // Memory was short before the app was put away, not now: a wide
+        // window has no list to open to be allowed a spare again.
+        if !suspended {
+            sparesAllowed = true
+            keepSpare()
+        }
     }
 
     private func adopt(_ screen: ShellScreen) {
@@ -2293,21 +2273,22 @@ public final class ShellStackModel: ObservableObject {
                 // review, 2026-10-06: a touch opened a browser, or ran an
                 // interceptor, with no click).
                 guard self.prewarmed?.url != url, case .allow = self.decide(url) else { return }
-                // From the list: the spare sets out as the finger comes down,
-                // and one already out (a finger that only scrolled) goes on
-                // to the row now under it.
-                if let id = self.drawerLane(of: s), let lane = self.lanes.first(where: { $0.id == id }) {
-                    if Self.sameAddress(lane.root.address, url)
-                        || lane.kept.contains(where: { Self.sameAddress($0.address, url) }) { return }
-                    if let pending = self.prewarmed, pending.sentFromList {
-                        pending.screen.setOut(for: url)
-                        self.prewarmed = (url, pending.screen, true)
-                        return
-                    }
-                    if let ready = self.takeSpare(for: url) {
-                        self.prewarmed = (url, ready, true)
-                        return
-                    }
+                // Here already, or kept ready: nothing to begin.
+                if self.warm.contains(where: { $0.url == url }) { return }
+                if let id = self.drawerLane(of: s), let lane = self.lanes.first(where: { $0.id == id }),
+                   Self.sameAddress(lane.root.address, url)
+                    || lane.kept.contains(where: { Self.sameAddress($0.address, url) }) { return }
+                // The spare sets out as the finger comes down, and one
+                // already out (a finger that only scrolled) goes on to the
+                // link now under it.
+                if let pending = self.prewarmed, pending.live {
+                    pending.screen.setOut(for: url)
+                    self.prewarmed = (url, pending.screen, true)
+                    return
+                }
+                if let ready = self.takeSpare(for: url) {
+                    self.prewarmed = (url, ready, true)
+                    return
                 }
                 let warm = self.makeScreen()
                 // Not shown until the tap: its page keeps to itself till
@@ -2362,7 +2343,7 @@ public final class ShellStackModel: ObservableObject {
                     _ = self.prepareDrawer(lane.id)
                 }
                 self.tellPanes(after: s)
-                if self.drawerLane(of: s) != nil { self.keepSpare() }
+                if self.drawerLane(of: s) != nil || s === self.visible.root { self.keepSpare() }
                 self.remember(state, of: s)
                 // The window's colour at launch is a main page's, never a pane's.
                 if s.pane == nil { self.rememberThemeColors(state.themeColors) }
@@ -4102,6 +4083,9 @@ public struct ShellScreenView: View {
 
     public var body: some View {
         ShellWebView(screen: screen)
+            // A spare on its way still holds the page it waited on. Not 0: a
+            // web view with none stops drawing, and the page would come late.
+            .opacity(screen.leaving == nil ? 1 : 0.01)
             .overlay {
                 // A page asked for that has not drawn anything yet (a
                 // screen just pushed or presented, on a slow link): never

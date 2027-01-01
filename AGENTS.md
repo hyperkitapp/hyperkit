@@ -40,6 +40,13 @@ LiveView's runtime and WebKit each fire). The protocol page is the contract.
 - **One way to open a link.** A tap, a tapped preview, a response header:
   whatever opens a link goes through the same code as a tap on the screen it
   was on, so a screen that opens its links elsewhere (a drawer) still does.
+- **A tap is answered in the next frame.** The network never holds the
+  screen's movement: what a tap opens begins to move at once (a list's row
+  within `ShellStackModel.pickLimit`) and its page fills it. A page opened for
+  the first time costs one round trip on a connection already open, never a
+  new connection and a document. Every way in takes its screen from one
+  function (`ShellStackModel.screen(for:)`), so a new one cannot be slower. A
+  wait added to any of these needs a measurement that says why.
 - **A web view is laid out only at a real size.** Screens trade web views
   (warm, kept, previewed). A view that hosts one sets its frame only when it
   owns it and has a size; a pass at zero loses the page's place.

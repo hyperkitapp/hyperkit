@@ -4,6 +4,20 @@ Each release is a git tag. Newest first. The commit a tag points at has the
 long version. A release sets the same version in `elixir/mix.exs` and
 `elixir/package.json`; CI fails when they differ.
 
+## 0.51
+
+- **0.51.0** Everything opened for the first time takes one round trip. The
+  spare screen of 0.50.0 served a phone's list alone; a page pushed, and a
+  sheet and a popover, still made a connection and loaded a document. All of
+  them take their screen from one place now, on an iPad and a Mac too, and a
+  sheet's or popover's link gets the finger-down head start a pushed one had.
+  A row picked in a list moves the screen within a quarter of a second
+  whether or not its page has come. A live navigation is reported once its
+  page is in: it was read a moment before, so the bar heard of an empty page
+  first. A sheet or popover should say it is one in its markup
+  (`data-shell-present`), or it is loaded twice. An iPad that ran short of
+  memory gets its spare back when the app does.
+
 ## 0.50
 
 - **0.50.0** A page picked in a phone's list for the first time opens about as

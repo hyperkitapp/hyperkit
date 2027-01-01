@@ -123,7 +123,7 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
         // A page that has failed has its failure to show, now.
         while !Task.isCancelled, clock.now < end, quiet < 3, loadFailure == nil {
             quiet = settled ? quiet + 1 : 0
-            if state == nil || documentPending || leaving != nil { reported = nil } else if reported == nil { reported = clock.now }
+            if state == nil || documentPending { reported = nil } else if reported == nil { reported = clock.now }
             if let reported, clock.now >= reported + ShellStackModel.connectionLimit { return }
             // A frame's time, kept: what is waited on is `settled` holding
             // for three frames running, and no one signal says that; `limit`
@@ -136,24 +136,82 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
     /// reported, its connection is quiet, and what a round trip changed has
     /// been reported too (`stateOwed`). Subresources can still be loading.
     var settled: Bool {
-        state != nil && leaving == nil && !documentPending && !pageLoading && !stateOwed && loadFailure == nil
+        state != nil && !documentPending && !pageLoading && !stateOwed && loadFailure == nil
     }
 
-    /// The page a spare screen stood on when it was sent to the one picked
-    /// (`setOut`), until that one has reported. What it says till then
-    /// is of the old one.
-    private(set) var leaving: String?
+    /// The page a spare stood on when it was sent to the one picked
+    /// (`setOut`), until that one has reported. Its web view still shows the
+    /// old page, which is kept out of sight (`ShellScreenView`).
+    @Published private(set) var leaving: String?
+    /// Sent on before it got there (a finger sliding over rows): only the
+    /// page last asked for will do. Sent once, another address is where the
+    /// server took it.
+    private var sentOn = false
+    private var lost: Task<Void, Never>?
 
     /// Connected and still: it can go to a page over the connection it has.
     var canSetOut: Bool { settled && !reconnecting }
 
     /// Goes to a page from the one it was kept ready on, before anybody has
     /// seen it: one round trip, where a new screen makes a connection, a
-    /// document, its scripts and a live connection first.
+    /// document, its scripts and a live connection first. To everything that
+    /// reads it it is a new screen whose page is on its way. A page not
+    /// reached in `ShellStackModel.spareLimit` is loaded as a document.
     func setOut(for url: URL) {
-        guard leaving != nil || state?.url != url.absoluteString else { return }
+        guard !ShellStackModel.sameAddress(address, url) else { return }
+        sentOn = leaving != nil
         leaving = leaving ?? state?.url
+        state = nil
+        headingKnown = false
+        mark = nil
         go(url)
+        lost?.cancel()
+        lost = Task { @MainActor [weak self] in
+            // The limit itself: nothing to wait on but it.
+            try? await Task.sleep(for: ShellStackModel.spareLimit)
+            guard !Task.isCancelled, let self, self.leaving != nil, !self.documentPending else { return }
+            self.loadInstead()
+        }
+    }
+
+    /// The page is asked for as a document after all, and nothing the old one
+    /// says counts any more.
+    private func loadInstead() {
+        guard let url = requestedURL else { return }
+        leaving = leaving ?? state?.url ?? url.absoluteString
+        asksDocument = true
+        if state != nil { state = nil }
+        load(url)
+    }
+    private var asksDocument = false
+
+    /// Opened as a sheet or a popover, whose pages say they are one, or are
+    /// where its flow ends. A page can say so in its head alone, which a live
+    /// navigation does not bring: one that says nothing is loaded as a
+    /// document, and what that says is so.
+    func expectDeclared() {
+        guard leaving != nil || cameLive else { return }
+        declares = true
+        if let state, (state.present ?? "").isEmpty { loadInstead() }
+    }
+    private var declares = false
+    /// The page here came by a live navigation from the spare's own.
+    private var cameLive = false
+
+    /// Whether a report is still of the page it has left.
+    private func isBehind(_ report: ShellState) -> Bool {
+        guard let leaving else { return false }
+        if asksDocument { return true }
+        if let asked = requestedURL, ShellStackModel.sameAddress(URL(string: report.url), asked) { return false }
+        return sentOn || report.url == leaving || pageLoading
+    }
+
+    private func reached() {
+        lost?.cancel()
+        lost = nil
+        sentOn = false
+        asksDocument = false
+        if leaving != nil { leaving = nil }
     }
 
     /// A round trip has stopped and the page has not yet said what it
@@ -633,7 +691,7 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
 
     /// The page this screen shows: its document's URL once it has
     /// reported, else the one it was asked to load.
-    var address: URL? { (leaving == nil ? state.flatMap { URL(string: $0.url) } : nil) ?? requestedURL }
+    var address: URL? { state.flatMap { URL(string: $0.url) } ?? requestedURL }
 
     /// The popover this screen's bar's title opened, drawn under the title.
     @Published public internal(set) var titlePopover: ShellScreen?
@@ -687,6 +745,7 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
         loadWatchdog?.cancel()
         webView.stopLoading()
         lettingGo?.cancel()
+        lost?.cancel()
         connect(false)
         onEvent = nil
         navigationPolicy = { _ in false }
@@ -1130,6 +1189,12 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
               let data = try? JSONSerialization.data(withJSONObject: dict),
               let state = try? JSONDecoder().decode(ShellState.self, from: data)
         else { return }
+        if isBehind(state) { return }
+        if leaving != nil {
+            if declares, (state.present ?? "").isEmpty { return loadInstead() }
+            cameLive = true
+        }
+        declares = false
         let previousURL = self.state?.url
         // A live navigation: a look opening from the page it left is let go.
         if let previousURL, previousURL != state.url { ShellPreview.pageMoved(webView) }
@@ -1137,9 +1202,7 @@ public final class ShellScreen: NSObject, ObservableObject, Identifiable {
         if navigating { navigating = false }
         stateOwed = false
         documentStands = true
-        // Only the page asked for: a spare sent on to another row may still
-        // report the one before.
-        if leaving != nil, let asked = requestedURL, ShellStackModel.sameAddress(URL(string: state.url), asked) { leaving = nil }
+        reached()
         if committedSinceLoad, self.state == nil {
             loadWatchdog?.cancel()
             if reportTimedOut, loadFailure == .timedOut { loadFailure = nil }
@@ -1260,6 +1323,9 @@ extension ShellScreen: WKNavigationDelegate {
         undelivered = false
         documentStands = false
         stood = nil
+        reached() // a document of its own: nothing of the old page is left
+        cameLive = false
+        declares = false
         loadWatchdog?.cancel()
         // A committed document answers "why is this screen blank": ours →
         // all clear; a FOREIGN host we never navigated to → the captive-

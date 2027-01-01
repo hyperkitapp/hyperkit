@@ -618,15 +618,16 @@ public enum ShellBridge {
 
       // Finger-down head start: a link the click below would push, said
       // or deeper, begins loading before the click completes (~100-300ms
-      // of free overlap with the tap). Scroll-touches over links fire this
-      // too — harmless: one pending prewarm at a time, replaced on the
-      // next. A sidebar pane's push takes the main pane in place, so it
-      // has no screen to warm.
+      // of free overlap with the tap), and so does one that opens a sheet or a
+      // popover. Scroll-touches over links fire this too — harmless: one
+      // pending prewarm at a time, replaced on the next. A sidebar pane's
+      // push takes the main pane in place, so it has no screen to warm.
       window.addEventListener("pointerdown", function(e) {
         var a = e.target && e.target.closest && e.target.closest("a[href]");
-        if (!a || !a.href || inSidebarPane()) { return; }
+        if (!a || !a.href) { return; }
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) { return; }
-        if (presentation(a) !== "push") { return; }
+        var how = presentation(a);
+        if (how !== "sheet" && how !== "popover" && (how !== "push" || inSidebarPane())) { return; }
         post({ kind: "prewarm", href: a.href });
       }, true);
 
@@ -659,9 +660,12 @@ public enum ShellBridge {
       // not when the observer below next comes round. The shell holds a
       // screen it has not shown yet until this report, so it is made at once
       // as well: a page in no window draws no frame, and one waited for
-      // here never came.
+      // here never came. LiveView says a navigation has stopped just before
+      // it puts the new page in, in the same turn: read there, every page
+      // came first as an empty one (no title, no items, not a sheet). A
+      // microtask is the first moment after it.
       window.addEventListener("phx:page-loading-stop", function() {
-        state();
+        queueMicrotask(function() { state(); });
         requestAnimationFrame(function() { setTimeout(function() { state(); }, 50); });
       });
 

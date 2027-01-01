@@ -95,6 +95,12 @@ is built.
 - No tap tool on the simulator: a test page can click its own link after a
   delay (`a.click()` goes through the app as a finger's tap does), started
   from a query string the app's launch URL carries.
+- A fixture page that imitates a live page must keep LiveView's order: the
+  address changes and `phx:page-loading-stop` is sent before the new page is
+  put in, in one turn. A kinder one hid for months that the bar was told of
+  an empty page first. Measure against a real LiveView app through a proxy
+  that adds a delay, not the fixture alone.
+- A page in no window draws no frame: `requestAnimationFrame` never runs.
 - A page's `focus()` does not raise the keyboard (no user gesture, and the
   simulator has a hardware keyboard attached). For anything with the
   keyboard up, give the throwaway host app a UI test target and tap the

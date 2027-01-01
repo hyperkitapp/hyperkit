@@ -223,7 +223,8 @@ prewarm  {href}
          Finger-down on a link the click would push (§4): one that says
          push, or a deeper link with no word. Not in a sidebar pane, whose
          push takes the main pane in place. The stack may load it off
-         screen before the click completes. A build of 0.38.3 or earlier
+         screen before the click completes. From 0.51.0 also for a link
+         that says sheet or popover. A build of 0.38.3 or earlier
          sent it for a[data-shell="push"] only.
 
 press    {href, present, under, share}
